@@ -60,6 +60,23 @@ command.commandplayer.interval.error: "The digit does not match, please try agai
 command.commandplayer.interval.master: "You must be in a group with a master to use this command."
 command.commandplayer.interval: "You have set an interval, your player will enter the fight after this delay (in seconds)"
 
+command.commandplayer.unlock.usage.direction: "Usage: .unlock up/down/left/right <a href=\"https://loftus-games.fr/map?pseudo=#1\" target=\"_blank\">View unlocked maps</a>"
+command.commandplayer.unlock.direction.unknown: "Unknown direction. <a href=\"https://loftus-games.fr/map?pseudo=#1\" target=\"_blank\">View unlocked maps</a>"
+command.commandplayer.unlock.nomap: "No map at #1,#2. <a href=\"https://loftus-games.fr/map?pseudo=#3\" target=\"_blank\">View unlocked maps</a>"
+command.commandplayer.unlock.already: "Map #1 is already unlocked. <a href=\"https://loftus-games.fr/map?pseudo=#2\" target=\"_blank\">View unlocked maps</a>"
+command.commandplayer.unlock.notenough: "Not enough tileman credits. <a href=\"https://loftus-games.fr/map?pseudo=#1\" target=\"_blank\">View unlocked maps</a>"
+command.commandplayer.unlock.success: "Unlocked map #1. Credits left: #2. <a href=\"https://loftus-games.fr/map?pseudo=#3\" target=\"_blank\">View unlocked maps</a>"
+command.commandplayer.unlock.unknown.map: "Unknown map #1. <a href=\"https://loftus-games.fr/map?pseudo=#2\" target=\"_blank\">View unlocked maps</a>"
+command.commandplayer.unlockid.usage: "Usage: .unlockid mapId <a href=\"https://loftus-games.fr/map?pseudo=#1\" target=\"_blank\">View unlocked maps</a>"
+command.commandplayer.unlockid.usage.format: "Usage: .unlockid <mapId> <a href=\"https://loftus-games.fr/map?pseudo=#1\" target=\"_blank\">View unlocked maps</a>"
+command.commandplayer.autounlock.enabled: "Auto unlock enabled."
+command.commandplayer.autounlock.disabled: "Auto unlock disabled."
+command.commandplayer.tileman.title: "Tileman"
+command.commandplayer.tileman.message: "Map Credits: #1 / Map Credit XP: #2 / XP to next credit: #3 <a href=\"https://loftus-games.fr/map?pseudo=#4\" target=\"_blank\">View unlocked maps</a>"
+client.player.teleport.tileman.unlock.success: "Unlocked map #1. Credits left: #2. <a href=\"https://loftus-games.fr/map?pseudo=#3\" target=\"_blank\">View unlocked maps</a>"
+client.player.teleport.tileman.unlock.notenough: "Not enough tileman credits. <a href=\"https://loftus-games.fr/map?pseudo=#1\" target=\"_blank\">View unlocked maps</a>"
+client.player.teleport.tileman.locked: "You tried to enter a locked map (MapID: #1), unlock it with the command .idunlock mapId or .unlock up|down|left|right. <a href=\"https://loftus-games.fr/map?pseudo=#2\" target=\"_blank\">View unlocked maps</a>"
+
 dynamic.formuleofficiel.exp: "You have gained #1 additional experience with your subscription bonus."
 
 common.socketmanager.canal.all.send: "This channel is not accessible until level <b> 6 </b>."
