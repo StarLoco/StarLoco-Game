@@ -95,6 +95,8 @@ public class World implements Scripted<SWorld> {
     private final Map<Integer, InteractiveObjectTemplate> interactiveObjects = new HashMap<>();
     private final Map<Integer,Integer> spriteToObject = new HashMap<>();
 
+    private final ZoneXpBonusManager zoneXpBonusManager = new ZoneXpBonusManager(this);
+
     // Single threaded executor to avoid concurrency issues. Will be optimized once we refactor threads
     public final ScheduledThreadPoolExecutor scheduler = new ScheduledThreadPoolExecutor(1);
 
@@ -293,6 +295,10 @@ public class World implements Scripted<SWorld> {
         return extraMonstre;
     }
 
+    public ZoneXpBonusManager getZoneXpBonusManager() {
+        return zoneXpBonusManager;
+    }
+
 
     public void loadScripts() {
         logger.debug("Loading script engine");
@@ -341,6 +347,8 @@ public class World implements Scripted<SWorld> {
         logger.debug("The statics sub-areas data were loaded successfully.");
         DatabaseManager.get(SubAreaData.class).loadFully();
         logger.debug("The dynamics sub-areas data were loaded successfully.");
+
+        zoneXpBonusManager.start();
 
         DatabaseManager.get(CraftData.class).loadFully();
         logger.debug("The crafts were loaded successfully.");

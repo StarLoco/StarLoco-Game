@@ -73,11 +73,17 @@ command.commandplayer.autounlock.enabled: "Déblocage automatique activé."
 command.commandplayer.autounlock.disabled: "Déblocage automatique désactivé."
 command.commandplayer.tileman.title: "Tileman"
 command.commandplayer.tileman.message: "Crédits de carte : #1 / XP de crédit de carte : #2 / XP avant le prochain crédit : #3 <b><u><a href=\"https://loftus-games.fr/map?pseudo=#4\" target=\"_blank\">Voir les cartes débloquées</a></u></b>"
+job.levelup.tileman.reward: "Vous atteignez le niveau #1 d'un métier et gagnez #2 crédits Tileman !"
 client.player.teleport.tileman.unlock.success: "Carte #1 débloquée automatiquement. Crédits restants : #2. <b><u><a href=\"https://loftus-games.fr/map?pseudo=#3\" target=\"_blank\">Voir les cartes débloquées</a></u></b>"
 client.player.teleport.tileman.unlock.notenough: "Crédits Tileman insuffisants. <b><u><a href=\"https://loftus-games.fr/map?pseudo=#1\" target=\"_blank\">Voir les cartes débloquées</a></u></b>"
 client.player.teleport.tileman.locked: "Vous avez tenté d'entrer sur une carte verrouillée (ID carte : #1), débloquez-la avec la commande .idunlock mapId ou .unlock up/down/left/right. <b><u><a href=\"https://loftus-games.fr/map?pseudo=#2\" target=\"_blank\">Voir les cartes débloquées</a></u></b>"
 
 dynamic.formuleofficiel.exp: "Vous avez gagné #1 d'expérience supplémentaire grâce à votre bonus d'abonnement."
+dynamic.formuleofficiel.zonebonus: "Bonus de zone : +#1 d'expérience."
+
+world.zoneXpBonus.rotation.start: "De nouveaux bonus d'expérience de zone sont actifs pour les #1 prochaines minutes :"
+world.zoneXpBonus.rotation.entry: " - #1 : +#2% d'XP"
+world.zoneXpBonus.rotation.none: "Aucun bonus d'expérience de zone n'est actif pour les #1 prochaines minutes."
 
 common.socketmanager.canal.all.send: "Ce canal n'est pas accessible qu'à partir du niveau <b>6</b>."
 
@@ -187,6 +193,8 @@ object.objectaction.apply.prisme.noalign: "Vous ne possédez pas l'alignment né
 object.objectaction.apply.prisme.wing.noactive: "Vos ailes doivent être activées afin de poser un prisme."
 object.objectaction.apply.prisme.error.map: "Vous ne pouvez pas poser de prisme sur cette map."
 object.objectaction.apply.prisme.error.area: "L'alignment de cette sous-zone est en conquête ou n'est pas neutre !"
+object.objectaction.tilemancredit.added: "Vous recevez #1 crédit(s) Tileman. Total : #2."
+object.objectaction.tilemancredit.disabled: "Le mode Tileman est désactivé."
 
 other.action.restat.carac: "Tu ne possèdes pas l'orbe reconstituant."
 other.action.restat.carac.secondskill: "Tu ne peux pas restaurer t'es caractéristiques avec se pouvoir. Tu ne possèdes pas de parchemins."

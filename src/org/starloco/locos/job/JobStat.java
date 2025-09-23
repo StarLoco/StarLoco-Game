@@ -6,6 +6,7 @@ import org.starloco.locos.common.SocketManager;
 import org.starloco.locos.database.data.game.ExperienceTables;
 import org.starloco.locos.game.action.GameAction;
 import org.starloco.locos.game.world.World;
+import org.starloco.locos.kernel.Config;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -98,6 +99,16 @@ public class JobStat {
     public void levelUp(Player P, boolean send) {
         this.lvl++;
         this.posActions = JobConstant.getPosActionsToJob(this.template.getId(), this.lvl);
+
+        if (Config.modeTileman && P != null && this.lvl % 10 == 0) {
+            int reward = 10;
+            P.setTilemanCredits(P.getTilemanCredits() + reward);
+            if (P.isOnline()) {
+                P.sendTypeMessage(
+                        P.getLang().trans("command.commandplayer.tileman.title"),
+                        P.getLang().trans("job.levelup.tileman.reward", this.lvl, reward));
+            }
+        }
 
         if (send) {
             //on creer la listes des JobStats a envoyer (Seulement celle ci)

@@ -4,7 +4,10 @@ import org.starloco.locos.exchange.ExchangeClient;
 import org.starloco.locos.game.GameServer;
 
 import java.io.*;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Properties;
+import java.util.Set;
 
 public class Config {
 
@@ -29,6 +32,12 @@ public class Config {
     public static double rateProspectThreshold;
     public static int gatherBaseDuration;
     public static double gatherQuantityMultiplier;
+    public static boolean zoneXpBonusEnabled;
+    public static int zoneXpBonusCount;
+    public static double zoneXpBonusMinMultiplier;
+    public static double zoneXpBonusMaxMultiplier;
+    public static int zoneXpBonusRotationMinutes;
+    public static Set<Integer> zoneXpBonusWhitelist = Collections.emptySet();
 
     public static void verify(String name) {
         if(new File(name).exists()) load(name);
@@ -113,7 +122,14 @@ public class Config {
             Config.modeHeroic = Boolean.parseBoolean(properties.getProperty(Params.MODE_HEROIC.toString())); i++;
             Config.modeTileman = Boolean.parseBoolean(properties.getProperty(Params.MODE_TILEMAN.toString())); i++;
             Config.modeEvent = Boolean.parseBoolean(properties.getProperty(Params.MODE_EVENT.toString())); i++;
-            Config.timeBetweenEvent = Integer.parseInt(properties.getProperty(Params.TIME_BETWEEN_EVENT.toString()));
+            Config.timeBetweenEvent = Integer.parseInt(properties.getProperty(Params.TIME_BETWEEN_EVENT.toString())); i++;
+            Config.zoneXpBonusEnabled = Boolean.parseBoolean(properties.getProperty(Params.ZONE_BONUS_ENABLED.toString())); i++;
+            Config.zoneXpBonusCount = Integer.parseInt(properties.getProperty(Params.ZONE_BONUS_COUNT.toString())); i++;
+            Config.zoneXpBonusMinMultiplier = Double.parseDouble(properties.getProperty(Params.ZONE_BONUS_MIN_MULTIPLIER.toString())); i++;
+            Config.zoneXpBonusMaxMultiplier = Double.parseDouble(properties.getProperty(Params.ZONE_BONUS_MAX_MULTIPLIER.toString())); i++;
+            Config.zoneXpBonusRotationMinutes = Integer.parseInt(properties.getProperty(Params.ZONE_BONUS_ROTATION_MINUTES.toString())); i++;
+            String whitelistRaw = properties.getProperty(Params.ZONE_BONUS_SUBAREA_WHITELIST.toString(), ""); i++;
+            Config.zoneXpBonusWhitelist = parseZoneBonusWhitelist(whitelistRaw);
         } catch(Exception e) {
             Main.logger.error(" > Config : not found or invalid parameters! (line " + i + ")");
             verify(name);
@@ -121,6 +137,32 @@ public class Config {
         }
 
         Main.logger.info(" > Config : config loaded with success !");
+    }
+
+    private static Set<Integer> parseZoneBonusWhitelist(String raw) {
+        if (raw == null) {
+            return Collections.emptySet();
+        }
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) {
+            return Collections.emptySet();
+        }
+        Set<Integer> ids = new HashSet<>();
+        String[] parts = trimmed.split("[;,\\s]+");
+        for (String part : parts) {
+            if (part.isEmpty()) {
+                continue;
+            }
+            try {
+                ids.add(Integer.parseInt(part));
+            } catch (NumberFormatException e) {
+                Main.logger.warn(" > Config : ignoring invalid sub-area id '{}' in zone bonus whitelist", part);
+            }
+        }
+        if (ids.isEmpty()) {
+            return Collections.emptySet();
+        }
+        return Collections.unmodifiableSet(ids);
     }
 
     private static void create(String name) {
@@ -208,7 +250,13 @@ public class Config {
                 .append(Params.MODE_HEROIC).append(" false\n")
                 .append(Params.MODE_TILEMAN).append(" false\n")
                 .append(Params.MODE_EVENT).append(" false\n")
-                .append(Params.TIME_BETWEEN_EVENT).append(" 60\n");
+                .append(Params.TIME_BETWEEN_EVENT).append(" 60\n")
+                .append(Params.ZONE_BONUS_ENABLED).append(" true\n")
+                .append(Params.ZONE_BONUS_COUNT).append(" 3\n")
+                .append(Params.ZONE_BONUS_MIN_MULTIPLIER).append(" 1.25\n")
+                .append(Params.ZONE_BONUS_MAX_MULTIPLIER).append(" 1.75\n")
+                .append(Params.ZONE_BONUS_ROTATION_MINUTES).append(" 90\n")
+                .append(Params.ZONE_BONUS_SUBAREA_WHITELIST).append(" \n");
 
         try {
             config.write(sb.toString());
@@ -278,6 +326,12 @@ public class Config {
         MODE_TILEMAN("system.server.game.mode.tileman"),
         MODE_EVENT("system.server.game.mode.event"),
         TIME_BETWEEN_EVENT("system.server.game.timeBetweenEvent"),
+        ZONE_BONUS_ENABLED("system.server.game.zoneBonus.enabled"),
+        ZONE_BONUS_COUNT("system.server.game.zoneBonus.count"),
+        ZONE_BONUS_MIN_MULTIPLIER("system.server.game.zoneBonus.minMultiplier"),
+        ZONE_BONUS_MAX_MULTIPLIER("system.server.game.zoneBonus.maxMultiplier"),
+        ZONE_BONUS_ROTATION_MINUTES("system.server.game.zoneBonus.rotationMinutes"),
+        ZONE_BONUS_SUBAREA_WHITELIST("system.server.game.zoneBonus.subAreaWhitelist"),
         GAME_DB_HOST("database.game.host"),
         GAME_DB_PORT("database.game.port"),
         GAME_DB_USER("database.game.user"),

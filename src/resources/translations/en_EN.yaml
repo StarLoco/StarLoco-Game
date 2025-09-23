@@ -73,11 +73,17 @@ command.commandplayer.autounlock.enabled: "Auto unlock enabled."
 command.commandplayer.autounlock.disabled: "Auto unlock disabled."
 command.commandplayer.tileman.title: "Tileman"
 command.commandplayer.tileman.message: "Map Credits: #1 / Map Credit XP: #2 / XP to next credit: #3 <b><u><a href=\"https://loftus-games.fr/map?pseudo=#4\" target=\"_blank\">View unlocked maps</a></u></b>"
+job.levelup.tileman.reward: "You reached job level #1 and received #2 Tileman credits!"
 client.player.teleport.tileman.unlock.success: "Unlocked map #1. Credits left: #2. <b><u><a href=\"https://loftus-games.fr/map?pseudo=#3\" target=\"_blank\">View unlocked maps</a></u></b>"
 client.player.teleport.tileman.unlock.notenough: "Not enough tileman credits. <b><u><a href=\"https://loftus-games.fr/map?pseudo=#1\" target=\"_blank\">View unlocked maps</a></u></b>"
 client.player.teleport.tileman.locked: "You tried to enter a locked map (MapID: #1), unlock it with the command .idunlock mapId or .unlock up/down/left/right. <b><u><a href=\"https://loftus-games.fr/map?pseudo=#2\" target=\"_blank\">View unlocked maps</a></u></b>"
 
 dynamic.formuleofficiel.exp: "You have gained #1 additional experience with your subscription bonus."
+dynamic.formuleofficiel.zonebonus: "Zone bonus: +#1 experience."
+
+world.zoneXpBonus.rotation.start: "New zone experience bonuses are active for the next #1 minutes:"
+world.zoneXpBonus.rotation.entry: " - #1: +#2% XP"
+world.zoneXpBonus.rotation.none: "No zone experience bonuses are active for the next #1 minutes."
 
 common.socketmanager.canal.all.send: "This channel is not accessible until level <b> 6 </b>."
 
@@ -187,6 +193,8 @@ object.objectaction.apply.prisme.noalign: "You do not have the alignment needed 
 object.objectaction.apply.prisme.wing.noactive: "Your wings must be activated in order to place a prism."
 object.objectaction.apply.prisme.error.map: "You can not put a prism on this map."
 object.objectaction.apply.prisme.error.area: "The alignment of this subzone is conquered or not neutral!"
+object.objectaction.tilemancredit.added: "You received #1 Tileman credit(s). Total: #2."
+object.objectaction.tilemancredit.disabled: "Tileman mode is disabled."
 
 other.action.restat.carac: "You do not own the restorative orb."
 other.action.restat.carac.secondskill: "You can not restore your characteristics with power, you do not have scrolls."

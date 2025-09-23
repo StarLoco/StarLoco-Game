@@ -732,6 +732,53 @@ public class ObjectAction {
                         player.sendTypeMessage("Shop", "Points : " + player.getAccount().getPoints());
                         break;
 
+                    case 40://Ajout de crédits Tileman.
+                        if (player0.getFight() != null) return;
+                        if (!Config.modeTileman) {
+                            player.sendMessage(player.getLang().trans("object.objectaction.tilemancredit.disabled"));
+                            isOk = false;
+                            send = false;
+                            return;
+                        }
+                        if (arg.isEmpty()) {
+                            isOk = false;
+                            send = false;
+                            return;
+                        }
+                        int creditsToAdd;
+                        if (arg.contains(",")) {
+                            String[] range = arg.split(",");
+                            if (range.length < 2) {
+                                isOk = false;
+                                send = false;
+                                return;
+                            }
+                            int min = Integer.parseInt(range[0]);
+                            int max = Integer.parseInt(range[1]);
+                            if (min > max) {
+                                int swap = min;
+                                min = max;
+                                max = swap;
+                            }
+                            creditsToAdd = Formulas.getRandomValue(min, max);
+                        } else {
+                            creditsToAdd = Integer.parseInt(arg);
+                        }
+                        if (creditsToAdd <= 0) {
+                            isOk = false;
+                            send = false;
+                            return;
+                        }
+                        int totalCredits = player.getTilemanCredits() + creditsToAdd;
+                        if (totalCredits < 0) {
+                            totalCredits = 0;
+                        }
+                        player.setTilemanCredits(totalCredits);
+                        player.sendMessage(player.getLang().trans("object.objectaction.tilemancredit.added",
+                                creditsToAdd,
+                                totalCredits));
+                        break;
+
                     case 34://Fm cac
                         GameObject gameObject = player.getObjetByPos(Constant.ITEM_POS_ARME);
 

@@ -1,5 +1,6 @@
 package org.starloco.locos.dynamic;
 
+import org.starloco.locos.area.map.GameMap;
 import org.starloco.locos.client.Player;
 import org.starloco.locos.entity.Collector;
 import org.starloco.locos.fight.CollectorFighter;
@@ -101,6 +102,17 @@ public class FormuleOfficiel {
                 long total = (long) (((1 + (sagesse / 100)) * (1 + (challenge / 100)) * (1 + (star / 100))
                         * (bonus + rapport) * (nvGrpMonster) * (groupXp / sizeGroupe))
                         * (player.getLevel() != 199 ? Config.rateXp : 1) * World.world.getConquestBonus(fighter.getPlayer()));
+
+                GameMap fightMap = fighter.getFight() != null ? fighter.getFight().getMapOld() : null;
+                double zoneMultiplier = World.world.getZoneXpBonusManager().getMultiplier(fightMap);
+                if (zoneMultiplier != 1d) {
+                    long scaledTotal = (long) Math.round(total * zoneMultiplier);
+                    long delta = scaledTotal - total;
+                    total = scaledTotal;
+                    if (delta > 0) {
+                        player.sendMessage(player.getLang().trans("dynamic.formuleofficiel.zonebonus", delta));
+                    }
+                }
 
                 if(Config.modeHeroic && player.getLevel() < player.getDeadLevel()) {
                     total *= 2;
