@@ -595,7 +595,7 @@ public class Challenge {
                     challengeLoose(fight.getFighterByGameOrder());
                 break;
             case 8: // Nomade
-                if(failed)
+                if (fighter.getTeam() == 0 && failed)
                     challengeLoose(fight.getFighterByGameOrder());
                 break;
         }

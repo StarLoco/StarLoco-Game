@@ -3206,13 +3206,28 @@ public class Player implements Scripted<SPlayer>, Actor {
                     unlockMap(newMapID);
                     setTilemanCredits(getTilemanCredits() - 1);
                     ((PlayerData) DatabaseManager.get(PlayerData.class)).update(this);
-                    sendMessage("Unlocked map " + newMapID + ". Credits left: " + getTilemanCredits());
+                    sendMessage(this.getLang().trans(
+                            "client.player.teleport.tileman.unlock.success",
+                            newMapID,
+                            getTilemanCredits(),
+                            this.getName()
+                    ));
                 } else {
-                    sendMessage("Not enough tileman credits");
+                    sendMessage(this.getLang().trans(
+                            "client.player.teleport.tileman.unlock.notenough",
+                            this.getName()
+                    ));
                     return;
                 }
             } else {
-                this.sendTypeMessage("Tileman", "You tried to enter a locked map (MapID:" + map.getId() + "), unlock it with the command .idunlock mapId or .unlock up|down|left|right (m1)");
+                this.sendTypeMessage(
+                        this.getLang().trans("command.commandplayer.tileman.title"),
+                        this.getLang().trans(
+                                "client.player.teleport.tileman.locked",
+                                map.getId(),
+                                this.getName()
+                        )
+                );
                 return;
             }
         }
@@ -3308,7 +3323,14 @@ public class Player implements Scripted<SPlayer>, Actor {
         if (map.getCase(cell) == null)
             return;
         if (Config.modeTileman && !hasUnlocked(map.getId())) {
-            this.sendTypeMessage("Tileman", "You tried to enter a locked map (MapID:" + map.getId() + "), unlock it with the command .idunlock mapId or .unlock up|down|left|right (m2)");
+            this.sendTypeMessage(
+                    this.getLang().trans("command.commandplayer.tileman.title"),
+                    this.getLang().trans(
+                            "client.player.teleport.tileman.locked",
+                            map.getId(),
+                            this.getName()
+                    )
+            );
             return;
         }
         if (!cantTP()) {
