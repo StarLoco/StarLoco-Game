@@ -157,6 +157,18 @@ public class World implements Scripted<SWorld> {
                 return account;
         return null;
     }
+
+    public Account getAccountByName(String name) {
+        if (name == null) {
+            return null;
+        }
+        for (Account account : accounts.values()) {
+            if (account != null && account.getName().equalsIgnoreCase(name)) {
+                return account;
+            }
+        }
+        return null;
+    }
     //endregion
 
     //region Players data

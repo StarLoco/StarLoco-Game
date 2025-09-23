@@ -18,7 +18,21 @@ public class AccountData extends FunctionDAO<Account> {
     public AccountData(HikariDataSource source) {
         super(source, "world_accounts");
     }
-    
+
+    private Account buildAccount(ResultSet result) throws SQLException {
+        Account acc = new Account(result.getInt("guid"), result.getString("account").toLowerCase(), result.getString("pseudo"), result.getString("reponse"), (result.getInt("banned") == 1), result.getString("lastIP"), result.getString("lastConnectionDate"), result.getString("friends"), result.getString("enemy"), result.getInt("points"), result.getLong("subscribe"), result.getLong("muteTime"), result.getString("mutePseudo"), result.getString("lastVoteIP"), result.getString("heurevote"));
+        World.world.addAccount(acc);
+
+        // Load account specific data
+        DatabaseManager.get(BankData.class).load(acc.getId());
+        DatabaseManager.get(QuestProgressData.class).load(acc.getId());
+
+        // Ensure players are loaded too
+        DatabaseManager.get(PlayerData.class).loadByAccountId(acc.getId());
+
+        return acc;
+    }
+
     @Override
     public void loadFully() {
         throw new NotImplementedException("It's not allowed to load all accounts");
@@ -29,17 +43,25 @@ public class AccountData extends FunctionDAO<Account> {
         try {
             return getData("SELECT * FROM " + getTableName() + " WHERE guid = " + id, result -> {
                 if(!result.next()) return null;
-                Account acc = new Account(result.getInt("guid"), result.getString("account").toLowerCase(), result.getString("pseudo"), result.getString("reponse"), (result.getInt("banned") == 1), result.getString("lastIP"), result.getString("lastConnectionDate"), result.getString("friends"), result.getString("enemy"), result.getInt("points"), result.getLong("subscribe"), result.getLong("muteTime"), result.getString("mutePseudo"), result.getString("lastVoteIP"), result.getString("heurevote"));
-                World.world.addAccount(acc);
+                return buildAccount(result);
+            });
+        } catch (Exception e) {
+            super.sendError(e);
+            return null;
+        }
+    }
 
-                // Load account specific data
-                DatabaseManager.get(BankData.class).load(acc.getId());
-                DatabaseManager.get(QuestProgressData.class).load(acc.getId());
-
-                // Ensure players are loaded too
-                DatabaseManager.get(PlayerData.class).loadByAccountId(acc.getId());
-
-                return acc;
+    public Account loadByName(String name) {
+        if (name == null || name.isEmpty()) {
+            return null;
+        }
+        String sanitized = name.replace("'", "''");
+        try {
+            return getData("SELECT * FROM " + getTableName() + " WHERE account = '" + sanitized + "'", result -> {
+                if (!result.next()) {
+                    return null;
+                }
+                return buildAccount(result);
             });
         } catch (Exception e) {
             super.sendError(e);

@@ -45,6 +45,8 @@ public class Config {
     public static int zoneXpBonusRotationMinutes;
     public static Set<Integer> zoneXpBonusWhitelist = Collections.emptySet();
 
+    public static boolean botEnabled;
+
     public static void verify(String name) {
         if(new File(name).exists()) load(name);
         else create(name);
@@ -136,7 +138,8 @@ public class Config {
             Config.zoneXpBonusMaxMultiplier = Double.parseDouble(properties.getProperty(Params.ZONE_BONUS_MAX_MULTIPLIER.toString())); i++;
             Config.zoneXpBonusRotationMinutes = Integer.parseInt(properties.getProperty(Params.ZONE_BONUS_ROTATION_MINUTES.toString())); i++;
             String whitelistRaw = properties.getProperty(Params.ZONE_BONUS_SUBAREA_WHITELIST.toString(), ""); i++;
-            Config.zoneXpBonusWhitelist = parseZoneBonusWhitelist(whitelistRaw);
+            Config.zoneXpBonusWhitelist = parseZoneBonusWhitelist(whitelistRaw); i++;
+            Config.botEnabled = Boolean.parseBoolean(properties.getProperty(Params.BOT_ENABLED.toString(), "false")); i++;
         } catch(Exception e) {
             Main.logger.error(" > Config : not found or invalid parameters! (line " + i + ")");
             verify(name);
@@ -294,7 +297,8 @@ public class Config {
                 .append(Params.ZONE_BONUS_MIN_MULTIPLIER).append(" 1.25\n")
                 .append(Params.ZONE_BONUS_MAX_MULTIPLIER).append(" 1.75\n")
                 .append(Params.ZONE_BONUS_ROTATION_MINUTES).append(" 90\n")
-                .append(Params.ZONE_BONUS_SUBAREA_WHITELIST).append(" \n");
+                .append(Params.ZONE_BONUS_SUBAREA_WHITELIST).append(" \n")
+                .append(Params.BOT_ENABLED).append(" false\n");
 
         try {
             config.write(sb.toString());
@@ -371,6 +375,7 @@ public class Config {
         ZONE_BONUS_MAX_MULTIPLIER("system.server.game.zoneBonus.maxMultiplier"),
         ZONE_BONUS_ROTATION_MINUTES("system.server.game.zoneBonus.rotationMinutes"),
         ZONE_BONUS_SUBAREA_WHITELIST("system.server.game.zoneBonus.subAreaWhitelist"),
+        BOT_ENABLED("system.server.bot.enabled"),
         GAME_DB_HOST("database.game.host"),
         GAME_DB_PORT("database.game.port"),
         GAME_DB_USER("database.game.user"),

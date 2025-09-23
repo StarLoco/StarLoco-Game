@@ -4283,17 +4283,23 @@ public class GameClient {
             }
             this.player.setDuelId(guid);
             this.player.setAway(true);
-            World.world.getPlayer(guid).setDuelId(this.player.getId());
-            World.world.getPlayer(guid).setAway(true);
+            target.setDuelId(this.player.getId());
+            target.setAway(true);
             SocketManager.GAME_SEND_MAP_NEW_DUEL_TO_MAP(this.player.getCurMap(), this.player.getId(), guid);
+
+            GameClient targetClient = target.getAccount() != null ? target.getAccount().getGameClient() : null;
+            if (targetClient instanceof BotGameClient) {
+                BotGameClient botClient = (BotGameClient) targetClient;
+                if (botClient.acceptDuel(target, this.player)) {
+                    return;
+                }
+            }
         } catch (NumberFormatException e) {
             e.printStackTrace();
         }
     }
 
     private void gameAcceptDuel(String packet) {
-        if (this.player.cantDefie())
-            return;
         int guid = -1;
         try {
             guid = Integer.parseInt(packet.substring(5));
@@ -4301,34 +4307,15 @@ public class GameClient {
             e.printStackTrace();
             return;
         }
-        if (this.player.getDuelId() != guid || this.player.getDuelId() == -1 || this.player.isDead() == 1)
+        if (!DuelService.acceptChallenge(this.player, World.world.getPlayer(guid)))
             return;
-        int duel = this.player.getDuelId();
-        Player player = World.world.getPlayer(duel);
-
-        SocketManager.GAME_SEND_MAP_START_DUEL_TO_MAP(this.player.getCurMap(), duel, this.player.getId());
-        this.clearPanelsForPlayer(player);
-        Fight fight = this.player.getCurMap().newFight(World.world.getPlayer(duel), this.player, Constant.FIGHT_TYPE_CHALLENGE);
-
-        this.player.setFight(fight);
-        this.player.setAway(false);
-        player.setFight(fight);
-        player.setAway(false);
     }
 
     private void gameCancelDuel(String packet) {
-        try {
-            if (this.player.getDuelId() == -1)
-                return;
-            SocketManager.GAME_SEND_CANCEL_DUEL_TO_MAP(this.player.getCurMap(), this.player.getDuelId(), this.player.getId());
-            Player player = World.world.getPlayer(this.player.getDuelId());
-            player.setAway(false);
-            player.setDuelId(-1);
-            this.player.setAway(false);
-            this.player.setDuelId(-1);
-        } catch (NumberFormatException e) {
-            e.printStackTrace();
+        if (this.player.getDuelId() == -1) {
+            return;
         }
+        DuelService.clearPendingInteractions(this.player);
     }
 
     private void gameJoinFight(String packet) {
@@ -4488,28 +4475,12 @@ public class GameClient {
 
     //TODO: Change the duel asking method by ExchangeAction (better way)
     public void clearAllPanels(Player target) {
-        this.clearPanelsForPlayer(this.player);
-        this.clearPanelsForPlayer(target);
+        DuelService.clearPendingInteractions(this.player);
+        DuelService.clearPendingInteractions(target);
     }
 
     private void clearPanelsForPlayer(Player player) {
-        if(player != null) {
-            if(player.getExchangeAction() != null) {
-                player.setExchangeAction(null);
-                player.send("EV");
-            }
-            if(player.getDuelId() != -1) {
-                Player target = World.world.getPlayer(player.getDuelId());
-                if(target != null) {
-                    target.setAway(false);
-                    target.setDuelId(-1);
-                    SocketManager.GAME_SEND_CANCEL_DUEL_TO_MAP(target.getCurMap(), target.getDuelId(), target.getId());
-                }
-                player.setAway(false);
-                player.setDuelId(-1);
-                SocketManager.GAME_SEND_CANCEL_DUEL_TO_MAP(player.getCurMap(), player.getDuelId(), player.getId());
-            }
-        }
+        DuelService.clearPendingInteractions(player);
     }
 
     private void showMonsterTarget(String packet) {

@@ -5,6 +5,7 @@ import org.starloco.locos.area.SubArea;
 import org.starloco.locos.area.map.Actor;
 import org.starloco.locos.area.map.GameCase;
 import org.starloco.locos.area.map.GameMap;
+import org.starloco.locos.bot.BotManager;
 import org.starloco.locos.entity.map.House;
 import org.starloco.locos.entity.map.MountPark;
 import org.starloco.locos.entity.map.Trunk;
@@ -151,6 +152,8 @@ public class Player implements Scripted<SPlayer>, Actor {
     private int tilemanCredits;
     private long tilemanCreditXp;
     private boolean autoUnlock;
+    private boolean botControlled;
+    private String botAiProfile = "";
     private static final int[][] TILEMAN_XP_TABLE = {
 			{1, 5, 480},
             {5, 10, 1800},
@@ -1200,6 +1203,22 @@ public class Player implements Scripted<SPlayer>, Actor {
         return changeName;
     }
 
+    public boolean isBotControlled() {
+        return botControlled;
+    }
+
+    public void setBotControlled(boolean botControlled) {
+        this.botControlled = botControlled;
+    }
+
+    public String getBotAiProfile() {
+        return botAiProfile;
+    }
+
+    public void setBotAiProfile(String botAiProfile) {
+        this.botAiProfile = botAiProfile == null ? "" : botAiProfile.trim();
+    }
+
     public boolean isReady() {
         return ready;
     }
@@ -1221,6 +1240,7 @@ public class Player implements Scripted<SPlayer>, Actor {
     }
 
     public void setFight(Fight fight) {
+        Fight previous = this.fight;
         if(this.setSitted(false) || fight != null) {
             regenRate = 0;
             this.send("ILF0");
@@ -1229,6 +1249,10 @@ public class Player implements Scripted<SPlayer>, Actor {
             this.send("ILS1000");
         }
         this.fight = fight;
+
+        if (fight == null && previous != null && isBotControlled()) {
+            BotManager.respawn(this);
+        }
     }
 
     public boolean is_showFriendConnection() {

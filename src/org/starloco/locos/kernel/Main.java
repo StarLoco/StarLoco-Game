@@ -6,6 +6,7 @@ import org.fusesource.jansi.AnsiConsole;
 import org.slf4j.LoggerFactory;
 import org.starloco.locos.area.map.GameMap;
 import org.starloco.locos.auction.AuctionManager;
+import org.starloco.locos.bot.BotManager;
 import org.starloco.locos.database.DatabaseManager;
 import org.starloco.locos.database.data.game.HeroicMobsGroupsData;
 import org.starloco.locos.database.data.login.ServerData;
@@ -74,7 +75,8 @@ public class Main {
         // Database
         if(DatabaseManager.getInstance().isConnected()) {
             Config.isRunning = true;
-	        World.world.createWorld();
+                World.world.createWorld();
+                BotManager.initialize();
 
             new GameServer().initialize();
             new ExchangeClient().initialize();
