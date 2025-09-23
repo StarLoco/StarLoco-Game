@@ -1,5 +1,6 @@
 local jobID = MinerJob
 local toolType = 21
+local ingredientCount = ingredientsForCraftJob(jobID)
 
 
 --FIXME timing / Reward
@@ -19,5 +20,5 @@ local gatherSkills = {
 
 registerGatherJobSkills(jobID, {toolType=toolType}, gatherSkills)
 
-registerCraftSkill(32, {jobID = jobID, toolType = toolType})
-registerCraftSkill(48, {jobID = jobID, toolType = toolType})
+registerCraftSkill(32, {jobID = jobID, toolType = toolType}, ingredientCount)
+registerCraftSkill(48, {jobID = jobID, toolType = toolType}, ingredientCount)

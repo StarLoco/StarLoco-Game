@@ -1,5 +1,6 @@
 local jobID = FishermanJob
 local toolIDs = {596, 1860, 1861, 1862, 1863, 1864, 1865, 1866, 1867, 1868, 8541}
+local ingredientCount = ingredientsForCraftJob(jobID)
 local rareFishChance = 0.1
 
 local gatherSkills = {
@@ -18,7 +19,7 @@ local gatherSkills = {
 }
 
 -- Empty fish
-registerCraftSkill(133, {jobID = jobID, toolIDs=toolIDs})
+registerCraftSkill(133, {jobID = jobID, toolIDs=toolIDs}, ingredientCount)
 
 local successChanceForSkill = function(sk, p)
     -- Snapper

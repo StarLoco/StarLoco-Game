@@ -1,6 +1,7 @@
 package org.starloco.locos.command;
 
 import org.starloco.locos.auction.AuctionManager;
+import org.starloco.locos.area.SubArea;
 import org.starloco.locos.area.map.GameMap;
 import org.starloco.locos.client.Player;
 import org.starloco.locos.client.other.Party;
@@ -8,6 +9,7 @@ import org.starloco.locos.common.SocketManager;
 import org.starloco.locos.event.EventManager;
 import org.starloco.locos.game.action.ExchangeAction;
 import org.starloco.locos.game.world.World;
+import org.starloco.locos.game.world.ZoneXpBonusManager;
 import org.starloco.locos.database.DatabaseManager;
 import org.starloco.locos.database.data.login.PlayerData;
 import org.starloco.locos.kernel.Config;
@@ -21,6 +23,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
+import java.util.Comparator;
+import java.util.concurrent.TimeUnit;
 
 public class CommandPlayer {
 
@@ -42,6 +46,8 @@ public class CommandPlayer {
                 return commandDeblo(player, msg);
             } else if (command(msg, "infos")) {
                 return commandInfos(player, msg);
+            } else if (command(msg, "zonebonus") || command(msg, "bonuszone") || command(msg, "xbonus")) {
+                return commandZoneBonus(player);
             }else if (command(msg, "master") || command(msg, "maitre") || command(msg, "maître") || command(msg, "maestro")) {
                 return commandMaster(player, msg);
             } else if (command(msg, "followmap")) {
@@ -665,6 +671,53 @@ public class CommandPlayer {
         if (nbPlayer > 0)
             mess += player.getLang().trans("command.commandplayer.info.online", String.valueOf(nbPlayer));
         player.sendMessage(mess);
+        return true;
+    }
+
+    private static boolean commandZoneBonus(Player player) {
+        ZoneXpBonusManager manager = World.world.getZoneXpBonusManager();
+        if (manager == null) {
+            return true;
+        }
+
+        long remainingMs = Math.max(0L, manager.getRotationEndsAt() - System.currentTimeMillis());
+        long minutes = TimeUnit.MILLISECONDS.toMinutes(remainingMs);
+        long seconds = TimeUnit.MILLISECONDS.toSeconds(remainingMs) - TimeUnit.MINUTES.toSeconds(minutes);
+
+        List<ZoneXpBonusManager.ZoneXpBonus> bonuses = new ArrayList<>();
+        for (ZoneXpBonusManager.ZoneXpBonus bonus : manager.getActiveBonuses().values()) {
+            if (!bonus.isExpired()) {
+                bonuses.add(bonus);
+            }
+        }
+
+        if (bonuses.isEmpty()) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.zonebonus.none",
+                    String.valueOf(minutes), String.valueOf(seconds)));
+            return true;
+        }
+
+        bonuses.sort(Comparator.comparing(bonus -> {
+            SubArea subArea = World.world.getSubArea(bonus.getSubAreaId());
+            return subArea != null ? subArea.getName() : "";
+        }, String.CASE_INSENSITIVE_ORDER));
+
+        player.sendMessage(player.getLang().trans("command.commandplayer.zonebonus.header",
+                String.valueOf(minutes), String.valueOf(seconds)));
+
+        for (ZoneXpBonusManager.ZoneXpBonus bonus : bonuses) {
+            SubArea subArea = World.world.getSubArea(bonus.getSubAreaId());
+            if (subArea == null) {
+                continue;
+            }
+            int percent = (int) Math.round((bonus.getMultiplier() - 1d) * 100d);
+            if (percent < 0) {
+                percent = 0;
+            }
+            player.sendMessage(player.getLang().trans("command.commandplayer.zonebonus.entry",
+                    subArea.getName(), String.valueOf(percent)));
+        }
+
         return true;
     }
 

@@ -1,5 +1,6 @@
 local jobID = AlchemistJob
 local toolIDs = {1473,8542}
+local ingredientCount = ingredientsForCraftJob(jobID)
 
 --FIXME timing / Reward
 local gatherSkills = {
@@ -14,4 +15,4 @@ local gatherSkills = {
 
 registerGatherJobSkills(jobID, {toolIDs=toolIDs}, gatherSkills)
 
-registerCraftSkill(23, {jobID = jobID, toolIDs=toolIDs})
+registerCraftSkill(23, {jobID = jobID, toolIDs=toolIDs}, ingredientCount)
