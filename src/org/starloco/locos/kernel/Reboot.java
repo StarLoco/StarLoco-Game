@@ -1,42 +1,57 @@
 package org.starloco.locos.kernel;
 
-import java.text.SimpleDateFormat;
+import java.time.DayOfWeek;
 import java.util.Calendar;
-import java.util.Date;
 
 public class Reboot {
 
-    private static byte remainingHours, remainingMinutes;
+    private static short remainingHours, remainingMinutes;
 
     public void initialize() {
         check();
     }
 
     public static boolean check() {
-        Date date = Calendar.getInstance().getTime();
+        Calendar calendar = Calendar.getInstance();
+        DayOfWeek today = fromCalendarDay(calendar.get(Calendar.DAY_OF_WEEK));
 
-        int actualHour = Integer.parseInt(new SimpleDateFormat("HH").format(date));
-        int actualMinute = Integer.parseInt(new SimpleDateFormat("mm").format(date));
-        int total = actualHour * 60 + actualMinute;
+        int actualHour = calendar.get(Calendar.HOUR_OF_DAY);
+        int actualMinute = calendar.get(Calendar.MINUTE);
+        int totalMinutes = actualHour * 60 + actualMinute;
 
-        double restant = (24 * 60) - (total - (5 * 60));
+        final int targetMinuteOfDay = (4 * 60) + 59;
+        final int minutesPerDay = 24 * 60;
 
-        byte hour = (byte) (restant / 60);
-        byte minute = (byte) (((restant / 60) - hour) * 60);
+        int minutesUntilTarget = -1;
+        for (int offset = 0; offset <= 7; offset++) {
+            DayOfWeek candidate = today.plus(offset);
+            if (!Config.autoRebootDays.contains(candidate)) {
+                continue;
+            }
 
-        Reboot.remainingHours = hour;
-        Reboot.remainingMinutes = minute;
-        switch (actualHour) {
-            case 0:
-            case 1:
-            case 2:
-            case 3:
-            case 4:
-                Reboot.remainingHours -= 24;
+            int candidateMinutes = targetMinuteOfDay - totalMinutes + (offset * minutesPerDay);
+            if (offset == 0 && candidateMinutes < 0) {
+                continue;
+            }
+
+            if (candidateMinutes >= 0) {
+                minutesUntilTarget = candidateMinutes;
                 break;
+            }
         }
 
-        return (hour == 0 && minute == 0) || (actualHour == 4 && actualMinute == 59);
+        if (minutesUntilTarget < 0) {
+            minutesUntilTarget = ((targetMinuteOfDay - totalMinutes) % minutesPerDay + minutesPerDay) % minutesPerDay;
+        }
+
+        Reboot.remainingHours = (short) (minutesUntilTarget / 60);
+        Reboot.remainingMinutes = (short) (minutesUntilTarget % 60);
+
+        return Config.autoRebootDays.contains(today) && totalMinutes == targetMinuteOfDay;
+    }
+
+    private static DayOfWeek fromCalendarDay(int calendarDay) {
+        return DayOfWeek.of(calendarDay == Calendar.SUNDAY ? 7 : calendarDay - 1);
     }
 
     public static String toStr() {

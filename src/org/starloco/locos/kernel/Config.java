@@ -4,8 +4,11 @@ import org.starloco.locos.exchange.ExchangeClient;
 import org.starloco.locos.game.GameServer;
 
 import java.io.*;
+import java.time.DayOfWeek;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
 
@@ -15,6 +18,9 @@ public class Config {
     public static boolean isRunning = false, isSaving = false,
             encryption, debug, logs, subscription, autoReboot, resetLimit, maxPets,
             allZaap, allEmotes, allowMulePvp, modeChristmas, modeHalloween, modeHeroic, modeTileman, modeEvent;
+
+    private static final Set<DayOfWeek> ALL_DAYS = Collections.unmodifiableSet(EnumSet.allOf(DayOfWeek.class));
+    public static Set<DayOfWeek> autoRebootDays = ALL_DAYS;
 
     public static GameServer gameServer;
     public static ExchangeClient exchangeClient;
@@ -111,6 +117,7 @@ public class Config {
             Config.limitByIp = Integer.parseInt(properties.getProperty(Params.LIMIT_BY_IP.toString())); i++;
             Config.subscription = Boolean.parseBoolean(properties.getProperty(Params.SUBSCRIPTION.toString())); i++;
             Config.autoReboot = Boolean.parseBoolean(properties.getProperty(Params.AUTO_REBOOT.toString())); i++;
+            Config.autoRebootDays = parseAutoRebootDays(properties.getProperty(Params.AUTO_REBOOT_DAYS.toString())); i++;
             Config.resetLimit = Boolean.parseBoolean(properties.getProperty(Params.RESET_LIMIT.toString())); i++;
             Config.maxPets = Boolean.parseBoolean(properties.getProperty(Params.MAX_PETS.toString())); i++;
             Config.allZaap = Boolean.parseBoolean(properties.getProperty(Params.ALL_ZAAP.toString())); i++;
@@ -163,6 +170,36 @@ public class Config {
             return Collections.emptySet();
         }
         return Collections.unmodifiableSet(ids);
+    }
+
+    private static Set<DayOfWeek> parseAutoRebootDays(String raw) {
+        if (raw == null) {
+            return ALL_DAYS;
+        }
+
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) {
+            return ALL_DAYS;
+        }
+
+        EnumSet<DayOfWeek> allowed = EnumSet.noneOf(DayOfWeek.class);
+        String[] parts = trimmed.split("[;,\\s]+");
+        for (String part : parts) {
+            if (part.isEmpty()) {
+                continue;
+            }
+            try {
+                allowed.add(DayOfWeek.valueOf(part.toUpperCase(Locale.ROOT)));
+            } catch (IllegalArgumentException e) {
+                Main.logger.warn(" > Config : ignoring invalid day '{}' in auto reboot schedule", part);
+            }
+        }
+
+        if (allowed.isEmpty()) {
+            return ALL_DAYS;
+        }
+
+        return Collections.unmodifiableSet(allowed);
     }
 
     private static void create(String name) {
@@ -239,6 +276,7 @@ public class Config {
                 .append(Params.LIMIT_BY_IP).append(" 8\n")
                 .append(Params.SUBSCRIPTION).append(" false\n")
                 .append(Params.AUTO_REBOOT).append(" false\n")
+                .append(Params.AUTO_REBOOT_DAYS).append(" MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY,SATURDAY,SUNDAY\n")
                 .append(Params.RESET_LIMIT).append(" true\n")
                 .append(Params.MAX_PETS).append(" false\n")
                 .append(Params.ALL_ZAAP).append(" false\n")
@@ -314,6 +352,7 @@ public class Config {
         LOGS("system.server.logs"),
         SUBSCRIPTION("system.server.game.subscription"),
         AUTO_REBOOT("system.server.game.autoReboot"),
+        AUTO_REBOOT_DAYS("system.server.game.autoRebootDays"),
         RESET_LIMIT("system.server.game.resetLimit"),
         MAX_PETS("system.server.game.maxPets"),
         ALL_ZAAP("system.server.game.allZaap"),
