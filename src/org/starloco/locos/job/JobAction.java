@@ -297,7 +297,15 @@ public class JobAction {
     synchronized void craft(boolean isRepeat) {
         if (!this.isCraft) return;
 
+        JobStat jobStat = this.player.getMetierBySkill(this.id);
+        this.SM = jobStat;
+
         if (this.isMaging()) {
+            if (this.SM == null) {
+                this.setJobCraft(null);
+                SocketManager.GAME_SEND_Ec_PACKET(this.player, "EI");
+                return;
+            }
             this.craftMaging1(isRepeat, 1);
             return;
         }
@@ -346,8 +354,6 @@ public class JobAction {
 
         SocketManager.GAME_SEND_Ow_PACKET(this.player);
 
-        JobStat jobStat = this.player.getMetierBySkill(this.id);
-        this.SM = jobStat;
         boolean isUnjobSkill = jobStat == null;
 
         if (!isUnjobSkill) {
