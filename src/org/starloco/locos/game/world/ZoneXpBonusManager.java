@@ -4,12 +4,13 @@ import ch.qos.logback.classic.Logger;
 import org.slf4j.LoggerFactory;
 import org.starloco.locos.area.SubArea;
 import org.starloco.locos.area.map.GameMap;
+import org.starloco.locos.database.DatabaseManager;
+import org.starloco.locos.database.data.game.ZoneBonusStateData;
 import org.starloco.locos.kernel.Config;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -36,20 +37,32 @@ public class ZoneXpBonusManager {
     public void start() {
         if (!Config.zoneXpBonusEnabled) {
             logger.info("Zone XP bonus system disabled via configuration.");
+            resetState();
             return;
         }
         if (Config.zoneXpBonusRotationMinutes <= 0) {
             logger.warn("Zone XP bonus rotation is enabled but the configured rotation duration ({} minutes) is invalid.",
                     Config.zoneXpBonusRotationMinutes);
+            resetState();
             return;
         }
         logger.debug("Starting zone XP bonus manager (rotation every {} minutes).", Config.zoneXpBonusRotationMinutes);
-        refreshBonuses();
         long rotationMs = TimeUnit.MINUTES.toMillis(Config.zoneXpBonusRotationMinutes);
+        long initialDelay = restoreState();
+        if (initialDelay < 0L) {
+            refreshBonuses();
+            initialDelay = rotationMs;
+        } else if (initialDelay == 0L) {
+            safeRefresh();
+            initialDelay = rotationMs;
+        } else {
+            logger.info("Restored {} zone XP bonuses from persistence (next rotation in {} seconds).",
+                    activeBonuses.size(), TimeUnit.MILLISECONDS.toSeconds(initialDelay));
+        }
         if (rotationTask != null) {
             rotationTask.cancel(false);
         }
-        rotationTask = world.scheduler.scheduleAtFixedRate(this::safeRefresh, rotationMs, rotationMs, TimeUnit.MILLISECONDS);
+        rotationTask = world.scheduler.scheduleAtFixedRate(this::safeRefresh, initialDelay, rotationMs, TimeUnit.MILLISECONDS);
     }
 
     private void safeRefresh() {
@@ -68,6 +81,7 @@ public class ZoneXpBonusManager {
             logger.info("Zone XP bonus rotation skipped: the configured number of zones per rotation is {}.",
                     Config.zoneXpBonusCount);
             activeBonuses.clear();
+            persistState();
             announceNoBonus();
             return;
         }
@@ -82,6 +96,7 @@ public class ZoneXpBonusManager {
                 logger.warn("Zone XP bonus rotation skipped: whitelist {} removed all {} eligible sub-areas.",
                         whitelist, eligibleBeforeFilter);
                 activeBonuses.clear();
+                persistState();
                 announceNoBonus();
                 return;
             }
@@ -93,6 +108,7 @@ public class ZoneXpBonusManager {
         if (candidates.isEmpty()) {
             logger.warn("Zone XP bonus rotation skipped: no eligible sub-areas were found.");
             activeBonuses.clear();
+            persistState();
             announceNoBonus();
             return;
         }
@@ -106,6 +122,7 @@ public class ZoneXpBonusManager {
             activeBonuses.put(subArea.getId(), new ZoneXpBonus(subArea.getId(), multiplier, rotationEndsAt));
         }
 
+        persistState();
         announceBonuses();
     }
 
@@ -163,8 +180,60 @@ public class ZoneXpBonusManager {
         world.sendMessageToAll("world.zoneXpBonus.rotation.none", Config.zoneXpBonusRotationMinutes);
     }
 
-    private String formatMultiplier(double multiplier) {
-        return String.format(Locale.US, "%.2f", multiplier);
+    private void persistState() {
+        ZoneBonusStateData dao = DatabaseManager.get(ZoneBonusStateData.class);
+        if (dao == null) {
+            return;
+        }
+        dao.replaceBonuses(new ArrayList<>(activeBonuses.values()));
+    }
+
+    private void resetState() {
+        activeBonuses.clear();
+        rotationEndsAt = 0L;
+        persistState();
+    }
+
+    private long restoreState() {
+        ZoneBonusStateData dao = DatabaseManager.get(ZoneBonusStateData.class);
+        if (dao == null) {
+            return -1L;
+        }
+        List<ZoneXpBonus> persisted = dao.loadBonuses();
+        if (persisted.isEmpty()) {
+            return -1L;
+        }
+
+        long now = System.currentTimeMillis();
+        boolean changed = false;
+        activeBonuses.clear();
+        long maxExpiry = 0L;
+        for (ZoneXpBonus bonus : persisted) {
+            if (bonus.getExpiresAt() <= now) {
+                changed = true;
+                continue;
+            }
+            activeBonuses.put(bonus.getSubAreaId(), bonus);
+            if (bonus.getExpiresAt() > maxExpiry) {
+                maxExpiry = bonus.getExpiresAt();
+            }
+        }
+
+        if (activeBonuses.isEmpty()) {
+            if (changed) {
+                persistState();
+            }
+            rotationEndsAt = 0L;
+            return -1L;
+        }
+
+        if (changed) {
+            persistState();
+        }
+
+        rotationEndsAt = maxExpiry;
+        long delay = Math.max(0L, maxExpiry - now);
+        return delay;
     }
 
     public static final class ZoneXpBonus {
@@ -178,12 +247,20 @@ public class ZoneXpBonusManager {
             this.expiresAt = expiresAt;
         }
 
+        public static ZoneXpBonus restored(int subAreaId, double multiplier, long expiresAt) {
+            return new ZoneXpBonus(subAreaId, multiplier, expiresAt);
+        }
+
         public int getSubAreaId() {
             return subAreaId;
         }
 
         public double getMultiplier() {
             return multiplier;
+        }
+
+        public long getExpiresAt() {
+            return expiresAt;
         }
 
         public boolean isExpired() {
