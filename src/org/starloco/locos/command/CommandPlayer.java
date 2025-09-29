@@ -22,12 +22,14 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Comparator;
 import java.util.concurrent.TimeUnit;
 
 public class CommandPlayer {
 
+    private static final int MAX_PARTY_MEMBERS = 8;
     public final static String canal = "Général";
     static boolean canalMute = false;
 
@@ -78,35 +80,7 @@ public class CommandPlayer {
                 player.openBank();
                 return true;
             }else if (command(msg, "groupe")) {
-                if (player.isInPrison() || player.getFight() != null)
-                    return true;
-                final byte[] count = {0};
-                World.world.getOnlinePlayers().stream().filter(p -> !p.equals(player) && p.getParty() == null && p.getAccount().getCurrentIp().equals(player.getAccount().getCurrentIp()) && p.getFight() == null && !p.isInPrison()).forEach(p -> {
-                    if(count[0] <= 8) {
-                        if (player.getParty() == null) {
-                            Party party = new Party(player, p);
-                            SocketManager.GAME_SEND_GROUP_CREATE(player.getGameClient(), party);
-                            SocketManager.GAME_SEND_PL_PACKET(player.getGameClient(), party);
-                            SocketManager.GAME_SEND_GROUP_CREATE(p.getGameClient(), party);
-                            SocketManager.GAME_SEND_PL_PACKET(p.getGameClient(), party);
-                            player.setParty(party);
-                            p.setParty(party);
-                            SocketManager.GAME_SEND_ALL_PM_ADD_PACKET(player.getGameClient(), party);
-                            SocketManager.GAME_SEND_ALL_PM_ADD_PACKET(p.getGameClient(), party);
-                        } else {
-                            SocketManager.GAME_SEND_GROUP_CREATE(p.getGameClient(), player.getParty());
-                            SocketManager.GAME_SEND_PL_PACKET(p.getGameClient(), player.getParty());
-                            SocketManager.GAME_SEND_PM_ADD_PACKET_TO_GROUP(player.getParty(), p);
-                            player.getParty().addPlayer(p);
-                            p.setParty(player.getParty());
-                            SocketManager.GAME_SEND_ALL_PM_ADD_PACKET(p.getGameClient(), player.getParty());
-                            SocketManager.GAME_SEND_PR_PACKET(p);
-                        }
-                    }
-                    count[0] = (byte) (count[0] + 1);
-                });
-
-                return true;
+                return commandGroup(player);
             } else if(command(msg, "event")) {
                 return player.cantTP() || EventManager.getInstance().subscribe(player) == 1;
             } else if(Config.modeTileman && command(msg, "unlock")) {
@@ -394,6 +368,11 @@ public class CommandPlayer {
                 return true;
             }
 
+            if (!ensurePartyForMaster(player)) {
+                Logging.getInstance().write("CommandMaster", "Player '" + player.getName() + "' could not auto-create a party for master mode");
+                return true;
+            }
+
             final Party party = player.getParty();
 
             if (party == null) {
@@ -455,6 +434,192 @@ public class CommandPlayer {
             SocketManager.GAME_SEND_MESSAGE(target, target.getLang().trans("command.commandplayer.master.master"));
             Logging.getInstance().write("CommandMaster", "Target '" + target.getName() + "' notified of master status");
             return true;
+        }
+    }
+
+    private static boolean commandGroup(Player player) {
+        if (player.isInPrison()) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.group.inprison"));
+            return true;
+        }
+
+        if (player.getFight() != null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.group.infight"));
+            return true;
+        }
+
+        if (player.getCurMap() == null || player.getAccount() == null || player.getGameClient() == null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.group.invalidstate"));
+            return true;
+        }
+
+        List<Player> candidates = findGroupCandidates(player);
+        Party party = player.getParty();
+
+        if (party == null) {
+            int followers = createPartyWithCandidates(player, candidates);
+            if (followers == 0) {
+                player.sendMessage(player.getLang().trans("command.commandplayer.group.noavailable"));
+            } else {
+                player.sendMessage(player.getLang().trans("command.commandplayer.group.created", String.valueOf(followers)));
+            }
+            return true;
+        }
+
+        int availableSlots = MAX_PARTY_MEMBERS - party.getPlayers().size();
+        if (availableSlots <= 0) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.group.full"));
+            return true;
+        }
+
+        int added = addPlayersToExistingParty(party, player, candidates, availableSlots);
+        if (added == 0) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.group.noavailable"));
+        } else {
+            player.sendMessage(player.getLang().trans("command.commandplayer.group.added", String.valueOf(added)));
+        }
+        return true;
+    }
+
+    private static boolean ensurePartyForMaster(Player player) {
+        Party party = player.getParty();
+        if (party != null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.master.autogroup.exists", String.valueOf(party.getPlayers().size())));
+            return true;
+        }
+
+        if (player.getCurMap() == null || player.getAccount() == null || player.getGameClient() == null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.master.autogroup.invalidstate"));
+            return false;
+        }
+
+        List<Player> candidates = findGroupCandidates(player);
+        int followers = createPartyWithCandidates(player, candidates);
+        if (followers == 0) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.master.autogroup.none"));
+            return false;
+        }
+
+        player.sendMessage(player.getLang().trans("command.commandplayer.master.autogroup.created", String.valueOf(followers)));
+        return true;
+    }
+
+    private static List<Player> findGroupCandidates(Player player) {
+        List<Player> candidates = new ArrayList<>();
+        GameMap map = player.getCurMap();
+        String currentIp = player.getAccount() != null ? player.getAccount().getCurrentIp() : null;
+
+        if (map == null || currentIp == null) {
+            return candidates;
+        }
+
+        for (Player candidate : World.world.getOnlinePlayers()) {
+            if (candidates.size() >= MAX_PARTY_MEMBERS - 1) {
+                break;
+            }
+            if (!isEligibleForGroup(player, candidate)) {
+                continue;
+            }
+            candidates.add(candidate);
+        }
+        return candidates;
+    }
+
+    private static int createPartyWithCandidates(Player leader, List<Player> candidates) {
+        if (candidates.isEmpty() || leader.getGameClient() == null) {
+            return 0;
+        }
+
+        Iterator<Player> iterator = candidates.iterator();
+        Player first = null;
+        while (iterator.hasNext()) {
+            Player candidate = iterator.next();
+            if (isEligibleForGroup(leader, candidate)) {
+                first = candidate;
+                iterator.remove();
+                break;
+            }
+        }
+
+        if (first == null) {
+            return 0;
+        }
+
+        Party party = new Party(leader, first);
+        SocketManager.GAME_SEND_GROUP_CREATE(leader.getGameClient(), party);
+        SocketManager.GAME_SEND_PL_PACKET(leader.getGameClient(), party);
+        SocketManager.GAME_SEND_GROUP_CREATE(first.getGameClient(), party);
+        SocketManager.GAME_SEND_PL_PACKET(first.getGameClient(), party);
+        leader.setParty(party);
+        first.setParty(party);
+        SocketManager.GAME_SEND_ALL_PM_ADD_PACKET(leader.getGameClient(), party);
+        SocketManager.GAME_SEND_ALL_PM_ADD_PACKET(first.getGameClient(), party);
+        notifyJoinedParty(first, leader);
+
+        int added = 1;
+        added += addPlayersToExistingParty(party, leader, candidates, MAX_PARTY_MEMBERS - 2);
+        return added;
+    }
+
+    private static int addPlayersToExistingParty(Party party, Player leader, List<Player> candidates, int maxToAdd) {
+        if (maxToAdd <= 0) {
+            return 0;
+        }
+
+        int added = 0;
+        Iterator<Player> iterator = candidates.iterator();
+        while (iterator.hasNext() && added < maxToAdd) {
+            Player candidate = iterator.next();
+            if (!isEligibleForGroup(leader, candidate)) {
+                continue;
+            }
+
+            SocketManager.GAME_SEND_GROUP_CREATE(candidate.getGameClient(), party);
+            SocketManager.GAME_SEND_PL_PACKET(candidate.getGameClient(), party);
+            SocketManager.GAME_SEND_PM_ADD_PACKET_TO_GROUP(party, candidate);
+            party.addPlayer(candidate);
+            candidate.setParty(party);
+            SocketManager.GAME_SEND_ALL_PM_ADD_PACKET(candidate.getGameClient(), party);
+            SocketManager.GAME_SEND_PR_PACKET(candidate);
+            notifyJoinedParty(candidate, leader);
+
+            iterator.remove();
+            added++;
+        }
+        return added;
+    }
+
+    private static boolean isEligibleForGroup(Player leader, Player candidate) {
+        if (candidate == null || leader == null || candidate == leader) {
+            return false;
+        }
+        if (candidate.isInPrison() || candidate.getFight() != null) {
+            return false;
+        }
+        if (candidate.getParty() != null) {
+            return false;
+        }
+        if (candidate.getCurMap() == null || leader.getCurMap() == null) {
+            return false;
+        }
+        if (candidate.getCurMap().getId() != leader.getCurMap().getId()) {
+            return false;
+        }
+        if (candidate.getAccount() == null || leader.getAccount() == null) {
+            return false;
+        }
+        if (!candidate.getAccount().getCurrentIp().equals(leader.getAccount().getCurrentIp())) {
+            return false;
+        }
+        return candidate.getGameClient() != null && leader.getGameClient() != null;
+    }
+
+    private static void notifyJoinedParty(Player candidate, Player leader) {
+        if (candidate == null || leader == null) {
+            return;
+        }
+        if (candidate.getLang() != null) {
+            candidate.sendMessage(candidate.getLang().trans("command.commandplayer.group.joined", leader.getName()));
         }
     }
 
