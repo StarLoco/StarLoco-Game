@@ -328,6 +328,9 @@ public class CommandPlayer {
                                 slave.warpToSavePos();
                 }
             }
+            if (player.getCurMap() != null) {
+                party.updateLastMasterMapId(player.getCurMap().getId());
+            }
         }
         return true;
     }
@@ -347,6 +350,9 @@ public class CommandPlayer {
                             slave.teleport((short) 952, 250);
                 }
             });
+            if (player.getCurMap() != null) {
+                party.updateLastMasterMapId(player.getCurMap().getId());
+            }
         }
         return true;
     }

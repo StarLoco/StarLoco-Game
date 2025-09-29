@@ -1,6 +1,7 @@
 package org.starloco.locos.client.other;
 
 import org.starloco.locos.area.map.GameCase;
+import org.starloco.locos.area.map.GameMap;
 import org.starloco.locos.client.Player;
 import org.starloco.locos.common.PathFinding;
 import org.starloco.locos.common.SocketManager;
@@ -14,6 +15,7 @@ public class Party {
     private final ArrayList<Player> players = new ArrayList<>();
     private final ArrayList<MasterOption> options = new ArrayList<>();
     private boolean followSameMap;
+    private int lastMasterMapId = -1;
 
     public Party(Player p1, Player p2) {
         this.chief = p1;
@@ -40,6 +42,10 @@ public class Party {
         this.master = master;
         if (master == null) {
             this.followSameMap = false;
+            this.lastMasterMapId = -1;
+        } else {
+            GameMap map = master.getCurMap();
+            this.lastMasterMapId = map != null ? map.getId() : -1;
         }
     }
 
@@ -122,7 +128,17 @@ public class Party {
     }
 
     public boolean isWithTheMaster(Player follower, boolean inFight, boolean changeMap) {
-        boolean sameMap = changeMap || (this.master.getCurMap() == follower.getCurMap() && this.master.getCurMap().getId() == follower.getCurMap().getId());
+        if (this.master == null) {
+            return false;
+        }
+
+        boolean sameMap;
+        if (changeMap) {
+            GameMap followerMap = follower.getCurMap();
+            sameMap = this.lastMasterMapId != -1 && followerMap != null && followerMap.getId() == this.lastMasterMapId;
+        } else {
+            sameMap = this.master.getCurMap() == follower.getCurMap() && this.master.getCurMap().getId() == follower.getCurMap().getId();
+        }
 
         return sameMap && !follower.getName().equals(this.master.getName()) &&  this.players.contains(follower) && follower.getGameClient() != null &&
                 this.haveSameIp(follower) && (inFight ? follower.getFight() == this.master.getFight() : follower.getFight() == null);
@@ -148,6 +164,10 @@ public class Party {
 
     public ArrayList<MasterOption> getOptions() {
         return options;
+    }
+
+    public void updateLastMasterMapId(int newMapId) {
+        this.lastMasterMapId = newMapId;
     }
 
     public static class MasterOption {

@@ -4707,6 +4707,8 @@ public class GameClient {
                 .filter(follower -> party.isWithTheMaster(follower, false, true))
                 .filter(follower -> follower.getCurMap() == null || follower.getCurMap().getId() != currentMap.getId())
                 .forEach(follower -> follower.teleport(currentMap.getId(), currentCase.getId()));
+
+        party.updateLastMasterMapId(currentMap.getId());
     }
 
     private void setPlayerPosition(String packet) {
