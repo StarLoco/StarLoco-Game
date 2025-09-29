@@ -43,6 +43,23 @@
 ---@type table<number, MapDef>
 MAPS = {}
 
+local MOVE_END_TELEPORT_REGISTRY = setmetatable({}, {__mode = "k"})
+
+local function registerMoveEndTeleport(handler, mapId, cellId)
+    MOVE_END_TELEPORT_REGISTRY[handler] = {mapId, cellId}
+    return handler
+end
+
+local function inheritTeleportMetadata(target, sources)
+    for _, handler in ipairs(sources) do
+        local teleport = MOVE_END_TELEPORT_REGISTRY[handler]
+        if teleport then
+            MOVE_END_TELEPORT_REGISTRY[target] = teleport
+            return
+        end
+    end
+end
+
 MapDef = {}
 setmetatable(MapDef, {
     __call = function(cls, id, date, key, cellsData, width, height, x, y, subAreaId)
@@ -110,11 +127,13 @@ end
 function moveEndSequence(...)
     local arg={...}
     ---@param p Player
-    return function(md, m, p)
+    local handler = function(md, m, p)
         for _, fn in ipairs(arg) do
             fn(md, m, p)
         end
     end
+    inheritTeleportMetadata(handler, arg)
+    return handler
 end
 
 
@@ -123,9 +142,10 @@ end
 ---@return fun(MapDef, Map, Player)
 function moveEndTeleport(mapId, cellId)
     ---@param p Player
-    return function(md, m, p)
+    local handler = function(md, m, p)
         p:teleport(mapId, cellId)
     end
+    return registerMoveEndTeleport(handler, mapId, cellId)
 end
 
 ---@param mapId number
@@ -154,6 +174,24 @@ function fightEndTeleportWinnerPlayer(mapId, cellId)
         if not isWinner then return end
         p:teleport(mapId, cellId)
     end
+end
+
+function MapDef:tilemanTeleportCells()
+    local destinations = {}
+    if not self.onMovementEnd then
+        return destinations
+    end
+
+    for cell, handler in pairs(self.onMovementEnd) do
+        if type(cell) == "number" then
+            local teleport = MOVE_END_TELEPORT_REGISTRY[handler]
+            if teleport then
+                destinations[cell] = {teleport[1], teleport[2]}
+            end
+        end
+    end
+
+    return destinations
 end
 
 ---@param mapID number

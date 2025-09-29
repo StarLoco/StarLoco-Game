@@ -14,6 +14,7 @@ import org.starloco.locos.client.other.Stalk;
 import org.starloco.locos.client.other.Stats;
 import org.starloco.locos.command.administration.Group;
 import org.starloco.locos.common.Formulas;
+import org.starloco.locos.common.PathFinding;
 import org.starloco.locos.common.SocketManager;
 import org.starloco.locos.database.DatabaseManager;
 import org.starloco.locos.database.data.game.*;
@@ -24,6 +25,7 @@ import org.starloco.locos.dynamic.Start;
 import org.starloco.locos.entity.Collector;
 import org.starloco.locos.entity.Prism;
 import org.starloco.locos.entity.mount.Mount;
+import org.starloco.locos.entity.npc.Npc;
 import org.starloco.locos.entity.pet.Pet;
 import org.starloco.locos.entity.pet.PetEntry;
 import org.starloco.locos.event.EventManager;
@@ -152,8 +154,13 @@ public class Player implements Scripted<SPlayer>, Actor {
     private int tilemanCredits;
     private long tilemanCreditXp;
     private boolean autoUnlock;
+    private boolean showTilemanTeleportHints;
+    private final Map<Integer, Integer> tilemanTeleportMarkers = new HashMap<>();
+    private int nextTilemanMarkerId = -200000000;
     private boolean botControlled;
     private String botAiProfile = "";
+    private static final int TILEMAN_MARKER_TEMPLATE_ID = 9999;
+    private static final int TILEMAN_LOCKED_MARKER_TEMPLATE_ID = 10000;
     private static final int[][] TILEMAN_XP_TABLE = {
 			{1, 5, 480},
             {5, 10, 1800},
@@ -3168,6 +3175,7 @@ public class Player implements Scripted<SPlayer>, Actor {
         this.curMap = World.world.getMap(newMapID);
         this.curCell = World.world.getMap(newMapID).getCase(newCellID);
         DatabaseManager.get(PlayerData.class).update(this);
+        refreshTilemanTeleportMarkers();
     }
 
     public void teleportLaby(short newMapID, int newCellID) {
@@ -3206,6 +3214,8 @@ public class Player implements Scripted<SPlayer>, Actor {
                     this.follower.remove(t.getId());
             }
         }
+
+        refreshTilemanTeleportMarkers();
     }
 
     public void teleport(Pair<Integer,Integer> posIDs) {
@@ -3335,6 +3345,8 @@ public class Player implements Scripted<SPlayer>, Actor {
 
         // We changed map. Call event handler
         DataScriptVM.getInstance().handlers.onMapEnter(this);
+
+        refreshTilemanTeleportMarkers();
     }
 
     public void teleport(GameMap map, int cell) {
@@ -3425,6 +3437,8 @@ public class Player implements Scripted<SPlayer>, Actor {
         }
 
         if (Config.modeTileman) logCurrentMapUnlocked();
+
+        refreshTilemanTeleportMarkers();
     }
 
     public void disconnectInFight() {
@@ -6273,6 +6287,9 @@ public class Player implements Scripted<SPlayer>, Actor {
     public boolean unlockMap(int mapId) {
         if (unlockedMaps.add(mapId)) {
             DatabaseManager.get(UnlockedMapData.class).add(this.id, mapId);
+            if (showTilemanTeleportHints) {
+                refreshTilemanTeleportMarkers();
+            }
             return true;
         }
         return false;
@@ -6300,6 +6317,140 @@ public class Player implements Scripted<SPlayer>, Actor {
 
     public void setAutoUnlock(boolean autoUnlock) {
         this.autoUnlock = autoUnlock;
+    }
+
+    public boolean isShowingTilemanTeleportHints() {
+        return showTilemanTeleportHints;
+    }
+
+    public void setShowTilemanTeleportHints(boolean enabled) {
+        if (this.showTilemanTeleportHints == enabled) {
+            logTilemanHint("ignoring toggle request, already {}", enabled ? "enabled" : "disabled");
+            return;
+        }
+        this.showTilemanTeleportHints = enabled;
+        logTilemanHint("tilehint visibility toggled {}", enabled ? "ON" : "OFF");
+        if (!enabled) {
+            clearTilemanTeleportMarkers();
+        }
+    }
+
+    public boolean toggleTilemanTeleportHints() {
+        boolean enabled = !this.showTilemanTeleportHints;
+        setShowTilemanTeleportHints(enabled);
+        return enabled;
+    }
+
+    public boolean refreshTilemanTeleportMarkers() {
+        logTilemanHint("refresh requested (showing={}, configTileman={})", showTilemanTeleportHints, Config.modeTileman);
+        clearTilemanTeleportMarkers();
+
+        if (!Config.modeTileman) {
+            logTilemanHint("aborting refresh: Tileman mode disabled");
+            return false;
+        }
+
+        if (!showTilemanTeleportHints) {
+            logTilemanHint("aborting refresh: helper visibility turned off");
+            return false;
+        }
+
+        GameMap map = this.curMap;
+        if (map == null) {
+            logTilemanHint("aborting refresh: player has no current map");
+            return false;
+        }
+
+        Map<Integer, Pair<Integer, Integer>> teleports = map.getTilemanTeleportCells();
+        logTilemanHint("loaded {} teleport cells from map #{}", teleports.size(), map.getId());
+        if (teleports.isEmpty()) {
+            logTilemanHint("aborting refresh: map #{} exposes no teleport cells", map.getId());
+            return false;
+        }
+
+        int unlockedMarkers = 0;
+        int lockedMarkers = 0;
+        for (Map.Entry<Integer, Pair<Integer, Integer>> entry : teleports.entrySet()) {
+            Pair<Integer, Integer> destination = entry.getValue();
+            boolean destinationUnlocked = hasUnlocked(destination.first);
+            int actorId = nextTilemanMarkerId--;
+            int templateId = destinationUnlocked ? TILEMAN_MARKER_TEMPLATE_ID : TILEMAN_LOCKED_MARKER_TEMPLATE_ID;
+            byte orientation = resolveTilemanMarkerOrientation(map, entry.getKey());
+            Npc marker = new Npc(actorId, entry.getKey(), orientation, templateId);
+            SocketManager.GAME_SEND_ADD_NPC(this, marker);
+            tilemanTeleportMarkers.put(entry.getKey(), actorId);
+            if (destinationUnlocked) {
+                unlockedMarkers++;
+                logTilemanHint("spawned unlocked marker {} at cell {} pointing to map {} (orientation={})", actorId, entry.getKey(), destination.first, orientation);
+            } else {
+                lockedMarkers++;
+                logTilemanHint("spawned locked marker {} at cell {} pointing to map {} (orientation={})", actorId, entry.getKey(), destination.first, orientation);
+            }
+        }
+
+        logTilemanHint("refresh complete: {} unlocked marker(s) spawned, {} locked marker(s) spawned", unlockedMarkers, lockedMarkers);
+        return unlockedMarkers + lockedMarkers > 0;
+    }
+
+    private void clearTilemanTeleportMarkers() {
+        if (tilemanTeleportMarkers.isEmpty()) {
+            return;
+        }
+
+        int removed = tilemanTeleportMarkers.size();
+        tilemanTeleportMarkers.values().forEach(id -> send("GM|-" + id));
+        tilemanTeleportMarkers.clear();
+        logTilemanHint("cleared {} existing marker(s)", removed);
+    }
+
+    private byte resolveTilemanMarkerOrientation(GameMap map, int cellId) {
+        if (map == null) {
+            return 1;
+        }
+
+        int width = map.getW();
+        int height = map.getH();
+
+        if (width <= 0 || height <= 0) {
+            return 1;
+        }
+
+        int x = PathFinding.getCellXCoord(map, cellId);
+        int y = PathFinding.getCellYCoord(map, cellId);
+
+        int leftDistance = x >= 0 ? x : Integer.MAX_VALUE;
+        int rightDistance = x >= 0 ? (width - 1) - x : Integer.MAX_VALUE;
+        int topDistance = y >= 0 ? y : Integer.MAX_VALUE;
+        int bottomDistance = y >= 0 ? (height - 1) - y : Integer.MAX_VALUE;
+
+        if (rightDistance < 0) {
+            rightDistance = Integer.MAX_VALUE;
+        }
+        if (bottomDistance < 0) {
+            bottomDistance = Integer.MAX_VALUE;
+        }
+
+        int bestDistance = Integer.MAX_VALUE;
+        byte orientation = 1; // east by default (visible)
+
+        if (topDistance < bestDistance) {
+            bestDistance = topDistance;
+            orientation = 3; // faces south into the map
+        }
+        if (bottomDistance < bestDistance) {
+            bestDistance = bottomDistance;
+            orientation = 7; // faces north
+        }
+        if (leftDistance < bestDistance) {
+            bestDistance = leftDistance;
+            orientation = 1; // faces east
+        }
+        if (rightDistance < bestDistance) {
+            bestDistance = rightDistance;
+            orientation = 5; // faces west
+        }
+
+        return orientation;
     }
 
     public int getXpForNextCredit() {
@@ -6335,5 +6486,12 @@ public class Player implements Scripted<SPlayer>, Actor {
         } else {
             Main.logger.info("Player {} entered locked map #{}", getName(), id);
         }
+    }
+
+    private void logTilemanHint(String message, Object... args) {
+        Object[] params = new Object[args.length + 1];
+        params[0] = getName();
+        System.arraycopy(args, 0, params, 1, args.length);
+        Main.logger.info("[TileHint] {} - " + message, params);
     }
 }

@@ -87,6 +87,8 @@ public class CommandPlayer {
                 return commandUnlock(player, msg);
             } else if(Config.modeTileman && command(msg, "idunlock")) {
                 return commandIdUnlock(player, msg);
+            } else if(Config.modeTileman && command(msg, "tilehint")) {
+                return commandTilemanHint(player);
             } else if(Config.modeTileman && command(msg, "tileman")) {
                 return commandTileman(player, msg);
             } else if(Config.modeTileman && command(msg, "autounlock")) {
@@ -797,6 +799,21 @@ public class CommandPlayer {
             player.sendMessage(player.getLang().trans("command.commandplayer.autounlock.enabled"));
         } else {
             player.sendMessage(player.getLang().trans("command.commandplayer.autounlock.disabled"));
+        }
+        return true;
+    }
+
+
+    private static boolean commandTilemanHint(Player player) {
+        boolean enabled = player.toggleTilemanTeleportHints();
+        if (enabled) {
+            boolean hasMarkers = player.refreshTilemanTeleportMarkers();
+            player.sendMessage(player.getLang().trans("command.commandplayer.tilehint.enabled"));
+            if (!hasMarkers) {
+                player.sendMessage(player.getLang().trans("command.commandplayer.tilehint.none"));
+            }
+        } else {
+            player.sendMessage(player.getLang().trans("command.commandplayer.tilehint.disabled"));
         }
         return true;
     }

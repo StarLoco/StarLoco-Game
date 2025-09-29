@@ -4540,6 +4540,9 @@ public class GameClient {
             SocketManager.GAME_SEND_MAP_GMS_PACKETS(this.player.getCurMap(), this.player);
             SocketManager.GAME_SEND_GDK_PACKET(this);
             SocketManager.GAME_SEND_MAP_NPCS_GMS_PACKETS(player.getGameClient(), player.getCurMap());
+            if (player.isShowingTilemanTeleportHints()) {
+                player.refreshTilemanTeleportMarkers();
+            }
             SocketManager.GAME_SEND_MAP_MOBS_GMS_PACKETS(player.getGameClient(), player.getCurMap());
             SocketManager.GAME_SEND_MAP_OBJECTS_GDS_PACKETS(player.getGameClient(), player.getCurMap());
 

@@ -451,6 +451,10 @@ public class GameMap {
         return this.npcs.get(id);
     }
 
+    public Map<Integer, Pair<Integer, Integer>> getTilemanTeleportCells() {
+        return data.getTilemanTeleportCells();
+    }
+
     public Npc getNpcByTemplateId(int id) {
         for(Npc npc : this.npcs.values())
             if(npc != null && npc.getTemplate().getId() == id)

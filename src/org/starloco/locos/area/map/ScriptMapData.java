@@ -21,6 +21,7 @@ import static org.starloco.locos.script.ScriptVM.*;
 
 public class ScriptMapData extends MapData {
     private final Table scriptVal;
+    private Map<Integer, Pair<Integer, Integer>> tilemanTeleportCells;
     public final Integer zaapCell;
 
     private ScriptMapData(Table scriptVal, int id, String date, String key, String cellsData, int width, int height, int x, int y, int subAreaID, int capabilities, int mobGroupsMaxCount, List<MonsterGrade> mobPossibles, List<List<Integer>> places, int mobGroupsMinSize, int mobGroupsMaxSize, Integer zaapCell, Map<Integer, Animation> animations) {
@@ -181,5 +182,34 @@ public class ScriptMapData extends MapData {
 
     public Table scripted() {
         return scriptVal;
+    }
+
+    public Map<Integer, Pair<Integer, Integer>> getTilemanTeleportCells() {
+        if (tilemanTeleportCells != null) {
+            return tilemanTeleportCells;
+        }
+
+        Object fn = recursiveGet(scriptVal, "tilemanTeleportCells");
+        if (!(fn instanceof LuaFunction)) {
+            tilemanTeleportCells = Collections.emptyMap();
+            return tilemanTeleportCells;
+        }
+
+        Object[] result = DataScriptVM.getInstance().call(fn, scriptVal);
+        if (result.length == 0 || !(result[0] instanceof Table)) {
+            tilemanTeleportCells = Collections.emptyMap();
+            return tilemanTeleportCells;
+        }
+
+        Table data = (Table) result[0];
+        tilemanTeleportCells = Collections.unmodifiableMap(ScriptVM.mapFromScript(data,
+            key -> ((Long) key).intValue(),
+            value -> {
+                Table pair = (Table) value;
+                return new Pair<>(rawInt(pair, 1L), rawInt(pair, 2L));
+            }
+        ));
+
+        return tilemanTeleportCells;
     }
 }
