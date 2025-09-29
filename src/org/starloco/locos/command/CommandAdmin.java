@@ -493,7 +493,8 @@ public class CommandAdmin extends AdminUser {
             target.setTilemanCredits(totalCredits);
             ((PlayerData) DatabaseManager.get(PlayerData.class)).update(target);
 
-            target.sendMessage(target.getLang().trans("object.objectaction.tilemancredit.added",
+            String tilemanTitle = target.getLang().trans("command.commandplayer.tileman.title");
+            target.sendTypeMessage(tilemanTitle, target.getLang().trans("object.objectaction.tilemancredit.added",
                     creditsToAdd,
                     totalCredits));
 

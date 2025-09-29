@@ -734,8 +734,9 @@ public class ObjectAction {
 
                     case 40://Ajout de crédits Tileman.
                         if (player0.getFight() != null) return;
+                        String tilemanTitle = player.getLang().trans("command.commandplayer.tileman.title");
                         if (!Config.modeTileman) {
-                            player.sendMessage(player.getLang().trans("object.objectaction.tilemancredit.disabled"));
+                            player.sendTypeMessage(tilemanTitle, player.getLang().trans("object.objectaction.tilemancredit.disabled"));
                             isOk = false;
                             send = false;
                             return;
@@ -774,7 +775,7 @@ public class ObjectAction {
                             totalCredits = 0;
                         }
                         player.setTilemanCredits(totalCredits);
-                        player.sendMessage(player.getLang().trans("object.objectaction.tilemancredit.added",
+                        player.sendTypeMessage(tilemanTitle, player.getLang().trans("object.objectaction.tilemancredit.added",
                                 creditsToAdd,
                                 totalCredits));
                         break;

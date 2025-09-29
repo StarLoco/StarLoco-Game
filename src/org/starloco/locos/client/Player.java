@@ -153,8 +153,8 @@ public class Player implements Scripted<SPlayer>, Actor {
     private Set<Integer> unlockedMaps = new HashSet<>();
     private int tilemanCredits;
     private long tilemanCreditXp;
-    private boolean autoUnlock;
-    private boolean showTilemanTeleportHints;
+    private boolean autoUnlock = true;
+    private boolean showTilemanTeleportHints = true;
     private final Map<Integer, Integer> tilemanTeleportMarkers = new HashMap<>();
     private int nextTilemanMarkerId = -200000000;
     private boolean botControlled;
@@ -3240,17 +3240,23 @@ public class Player implements Scripted<SPlayer>, Actor {
                     unlockMap(newMapID);
                     setTilemanCredits(getTilemanCredits() - 1);
                     ((PlayerData) DatabaseManager.get(PlayerData.class)).update(this);
-                    sendMessage(this.getLang().trans(
-                            "client.player.teleport.tileman.unlock.success",
-                            newMapID,
-                            getTilemanCredits(),
-                            this.getName()
-                    ));
+                    sendTypeMessage(
+                            this.getLang().trans("command.commandplayer.tileman.title"),
+                            this.getLang().trans(
+                                    "client.player.teleport.tileman.unlock.success",
+                                    newMapID,
+                                    getTilemanCredits(),
+                                    this.getName()
+                            )
+                    );
                 } else {
-                    sendMessage(this.getLang().trans(
-                            "client.player.teleport.tileman.unlock.notenough",
-                            this.getName()
-                    ));
+                    sendTypeMessage(
+                            this.getLang().trans("command.commandplayer.tileman.title"),
+                            this.getLang().trans(
+                                    "client.player.teleport.tileman.unlock.notenough",
+                                    this.getName()
+                            )
+                    );
                     return;
                 }
             } else {

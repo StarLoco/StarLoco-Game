@@ -692,13 +692,14 @@ public class CommandPlayer {
     }
 
     private static boolean commandUnlock(Player player, String msg) {
+        String title = player.getLang().trans("command.commandplayer.tileman.title");
         GameMap current = player.getCurMap();
         if (current == null) {
             return true;
         }
         String[] parts = msg.split(" ");
         if (parts.length < 2) {
-            player.sendMessage(player.getLang().trans("command.commandplayer.unlock.usage.direction",
+            player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.unlock.usage.direction",
                     player.getName()));
             return true;
         }
@@ -719,14 +720,14 @@ public class CommandPlayer {
                 x++;
                 break;
             default:
-                player.sendMessage(player.getLang().trans("command.commandplayer.unlock.direction.unknown",
+                player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.unlock.direction.unknown",
                         player.getName()));
                 return true;
         }
 
         ArrayList<GameMap> maps = World.world.getMapByPosInArray(x, y);
         if (maps.isEmpty()) {
-            player.sendMessage(player.getLang().trans("command.commandplayer.unlock.nomap",
+            player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.unlock.nomap",
                     String.valueOf(x), String.valueOf(y), player.getName()));
             return true;
         }
@@ -734,13 +735,13 @@ public class CommandPlayer {
         int mapId = maps.get(0).getId();
 
         if (player.hasUnlocked(mapId)) {
-            player.sendMessage(player.getLang().trans("command.commandplayer.unlock.already",
+            player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.unlock.already",
                     String.valueOf(mapId), player.getName()));
             return true;
         }
 
         if (player.getTilemanCredits() < 1) {
-            player.sendMessage(player.getLang().trans("command.commandplayer.unlock.notenough",
+            player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.unlock.notenough",
                     player.getName()));
             return true;
         }
@@ -748,15 +749,16 @@ public class CommandPlayer {
         player.unlockMap(mapId);
         player.setTilemanCredits(player.getTilemanCredits() - 1);
         ((PlayerData) DatabaseManager.get(PlayerData.class)).update(player);
-        player.sendMessage(player.getLang().trans("command.commandplayer.unlock.success",
+        player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.unlock.success",
                 String.valueOf(mapId), String.valueOf(player.getTilemanCredits()), player.getName()));
         return true;
     }
 
     private static boolean commandIdUnlock(Player player, String msg) {
+        String title = player.getLang().trans("command.commandplayer.tileman.title");
         String[] parts = msg.split(" ");
         if (parts.length < 2) {
-            player.sendMessage(player.getLang().trans("command.commandplayer.unlockid.usage",
+            player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.unlockid.usage",
                     player.getName()));
             return true;
         }
@@ -764,19 +766,19 @@ public class CommandPlayer {
             int mapId = Integer.parseInt(parts[1]);
             GameMap map = World.world.getMap(mapId);
             if (map == null) {
-                player.sendMessage(player.getLang().trans("command.commandplayer.unlock.unknown.map",
+                player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.unlock.unknown.map",
                         String.valueOf(mapId), player.getName()));
                 return true;
             }
 
             if (player.hasUnlocked(mapId)) {
-                player.sendMessage(player.getLang().trans("command.commandplayer.unlock.already",
+                player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.unlock.already",
                         String.valueOf(mapId), player.getName()));
                 return true;
             }
 
             if (player.getTilemanCredits() < 1) {
-                player.sendMessage(player.getLang().trans("command.commandplayer.unlock.notenough",
+                player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.unlock.notenough",
                         player.getName()));
                 return true;
             }
@@ -784,36 +786,38 @@ public class CommandPlayer {
             player.unlockMap(mapId);
             player.setTilemanCredits(player.getTilemanCredits() - 1);
             ((PlayerData) DatabaseManager.get(PlayerData.class)).update(player);
-            player.sendMessage(player.getLang().trans("command.commandplayer.unlock.success",
+            player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.unlock.success",
                     String.valueOf(mapId), String.valueOf(player.getTilemanCredits()), player.getName()));
         } catch (NumberFormatException e) {
-            player.sendMessage(player.getLang().trans("command.commandplayer.unlockid.usage.format",
+            player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.unlockid.usage.format",
                     player.getName()));
         }
         return true;
     }
 
     private static boolean commandAutoUnlock(Player player, String msg) {
+        String title = player.getLang().trans("command.commandplayer.tileman.title");
         player.setAutoUnlock(!player.isAutoUnlock());
         if (player.isAutoUnlock()) {
-            player.sendMessage(player.getLang().trans("command.commandplayer.autounlock.enabled"));
+            player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.autounlock.enabled"));
         } else {
-            player.sendMessage(player.getLang().trans("command.commandplayer.autounlock.disabled"));
+            player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.autounlock.disabled"));
         }
         return true;
     }
 
 
     private static boolean commandTilemanHint(Player player) {
+        String title = player.getLang().trans("command.commandplayer.tileman.title");
         boolean enabled = player.toggleTilemanTeleportHints();
         if (enabled) {
             boolean hasMarkers = player.refreshTilemanTeleportMarkers();
-            player.sendMessage(player.getLang().trans("command.commandplayer.tilehint.enabled"));
+            player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.tilehint.enabled"));
             if (!hasMarkers) {
-                player.sendMessage(player.getLang().trans("command.commandplayer.tilehint.none"));
+                player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.tilehint.none"));
             }
         } else {
-            player.sendMessage(player.getLang().trans("command.commandplayer.tilehint.disabled"));
+            player.sendTypeMessage(title, player.getLang().trans("command.commandplayer.tilehint.disabled"));
         }
         return true;
     }
