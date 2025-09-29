@@ -456,6 +456,50 @@ public class CommandAdmin extends AdminUser {
                 this.sendMessage("Impossible d'ajouter la map " + mapId + ".");
             }
             return;
+        } else if (command.equalsIgnoreCase("TILEMANCREDITS")) {
+            if (!Config.modeTileman) {
+                this.sendMessage("Le mode Tileman est désactivé.");
+                return;
+            }
+
+            if (infos.length < 2) {
+                this.sendMessage("Usage: TILEMANCREDITS [quantité] [Pseudo]");
+                return;
+            }
+
+            int creditsToAdd;
+            try {
+                creditsToAdd = Integer.parseInt(infos[1]);
+            } catch (NumberFormatException e) {
+                this.sendMessage("Valeur incorrecte.");
+                return;
+            }
+
+            if (creditsToAdd <= 0) {
+                this.sendMessage("Valeur inutile.");
+                return;
+            }
+
+            Player target = this.getPlayer();
+            if (infos.length > 2) {
+                target = World.world.getPlayerByName(infos[2]);
+                if (target == null) {
+                    this.sendMessage("Le personnage n'a pas été trouvé.");
+                    return;
+                }
+            }
+
+            int totalCredits = target.getTilemanCredits() + creditsToAdd;
+            target.setTilemanCredits(totalCredits);
+            ((PlayerData) DatabaseManager.get(PlayerData.class)).update(target);
+
+            target.sendMessage(target.getLang().trans("object.objectaction.tilemancredit.added",
+                    creditsToAdd,
+                    totalCredits));
+
+            this.sendSuccessMessage("Vous avez ajouté " + creditsToAdd + " crédits Tileman à " + target.getName()
+                    + " (Total: " + totalCredits + ").");
+            return;
         } else if (command.equalsIgnoreCase("SIZE")) {
             int size = -1;
             try {
