@@ -298,7 +298,7 @@ function Player:setFaction(faction, replace) end
 
 ---@param cellID number
 ---@param def MobGroupDef
-function Player:forceFight(cellID, def) end
+function Player:forceFight(def) end
 
 ---@param mapId number
 function Player:compassTo(mapId) end
