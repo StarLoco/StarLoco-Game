@@ -1,5 +1,6 @@
 package org.starloco.locos.game.world;
 
+import org.starloco.locos.area.map.GameMap;
 import org.starloco.locos.entity.map.House;
 import org.starloco.locos.entity.map.Trunk;
 import org.starloco.locos.client.Account;
@@ -14,7 +15,10 @@ import org.starloco.locos.game.action.ExchangeAction;
 import org.starloco.locos.kernel.Constant;
 import org.starloco.locos.guild.Guild;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Created by Locos on 30/10/2016.
@@ -30,74 +34,139 @@ public class HouseManager {
     }
 
     public void load(Player player, int newMapID) {
-        World.world.getHouses().entrySet().stream().filter(house -> house.getValue().getMapId() == newMapID).forEach(house -> {
-            StringBuilder packet = new StringBuilder();
-            packet.append("P").append(house.getValue().getId()).append("|");
-            if (house.getValue().getOwnerId() > 0) {
-                Account C = World.world.ensureAccountLoaded(house.getValue().getOwnerId());
-                if (C == null)//Ne devrait pas arriver
-                    packet.append("undefined;");
-                else
-                    packet.append(World.world.ensureAccountLoaded(house.getValue().getOwnerId()).getPseudo()).append(";");
-            } else {
-                packet.append(";");
+        Map<Integer, List<House>> housesByBaseId = new TreeMap<>();
+        for (House house : World.world.getHouses().values()) {
+            if (house.getMapId() != newMapID) {
+                continue;
             }
+            housesByBaseId.computeIfAbsent(house.getId(), ignored -> new ArrayList<>()).add(house);
+        }
 
-            if (house.getValue().getSale() > 0)//Si prix > 0
-                packet.append("1");//Achetable
-            else
-                packet.append("0");//Non achetable
+        House activeHouse = resolveIndoorHouse(player, newMapID);
 
-            if (house.getValue().getGuildId() > 0) //Maison de guilde
-            {
-                Guild G = World.world.getGuild(house.getValue().getGuildId());
-                if (G != null) {
-                    String Gname = G.getName();
-                    String Gemblem = G.getEmblem();
-                    if (G.getPlayers().size() < 10 && G.getId() > 2)//Ce n'est plus une maison de guilde
-                    {
-                        ((HouseData) DatabaseManager.get(HouseData.class)).updateGuild(house.getValue(), 0, 0);
-                    } else {
-                        //Affiche le blason pour les membre de guilde OU Affiche le blason pour les non membre de guilde
-                        if (player.getGuild() != null
-                                && player.getGuild().getId() == house.getValue().getGuildId()
-                                && house.getValue().canDo(Constant.H_GBLASON))//meme guilde
-                        {
-                            packet.append(";").append(Gname).append(";").append(Gemblem);
-                        } else if (house.getValue().canDo(Constant.H_OBLASON))//Pas de guilde/guilde-diff�rente
-                        {
-                            packet.append(";").append(Gname).append(";").append(Gemblem);
+        if (housesByBaseId.isEmpty()) {
+            SocketManager.GAME_SEND_hOUSE(player, "P");
+            sendPersonalInfo(player, activeHouse);
+            return;
+        }
+
+        for (Map.Entry<Integer, List<House>> entry : housesByBaseId.entrySet()) {
+            StringBuilder packet = new StringBuilder("P");
+            packet.append(entry.getKey()).append("|");
+
+            boolean firstInstance = true;
+            for (House house : entry.getValue()) {
+                if (!firstInstance) {
+                    packet.append("|");
+                }
+                firstInstance = false;
+
+                packet.append(house.getHouseMapId()).append(";");
+
+                String ownerName = "";
+                if (house.getOwnerId() > 0) {
+                    Account account = World.world.ensureAccountLoaded(house.getOwnerId());
+                    ownerName = account == null ? "" : account.getPseudo();
+                }
+                packet.append(ownerName).append(";");
+
+                packet.append(house.getSale()).append(";");
+
+                String guildName = "";
+                String guildEmblem = "";
+                if (house.getGuildId() > 0) {
+                    Guild guild = World.world.getGuild(house.getGuildId());
+                    if (guild != null) {
+                        if (guild.getPlayers().size() < 10 && guild.getId() > 2) {
+                            ((HouseData) DatabaseManager.get(HouseData.class)).updateGuild(house, 0, 0);
+                        } else {
+                            boolean showGuild = house.canDo(Constant.H_OBLASON)
+                                    || (player.getGuild() != null && player.getGuild().getId() == house.getGuildId()
+                                    && house.canDo(Constant.H_GBLASON));
+                            if (showGuild) {
+                                guildName = guild.getName();
+                                guildEmblem = guild.getEmblem();
+                            }
                         }
                     }
                 }
+
+                packet.append(guildName).append(";")
+                        .append(guildEmblem).append(";")
+                        .append("0;")
+                        .append(house.getAccess() > 0 ? "1" : "0");
+
             }
+
             SocketManager.GAME_SEND_hOUSE(player, packet.toString());
+        }
 
-            if (house.getValue().getOwnerId() == player.getAccID()) {
-                StringBuilder packet1 = new StringBuilder();
-                packet1.append("L+|").append(house.getValue().getId()).append(";").append(house.getValue().getAccess()).append(";");
-
-                if (house.getValue().getSale() <= 0) {
-                    packet1.append("0;").append(house.getValue().getSale());
-                } else if (house.getValue().getSale() > 0) {
-                    packet1.append("1;").append(house.getValue().getSale());
-                }
-                SocketManager.GAME_SEND_hOUSE(player, packet1.toString());
-            }
-        });
+        sendPersonalInfo(player, activeHouse);
     }
 
-    public void buy(Player player)//Acheter une maison
+    private House resolveIndoorHouse(Player player, int mapId) {
+        if (player == null || player.getCurMap() == null || player.getCurMap().getId() != mapId) {
+            return null;
+        }
+
+        House current = player.getInHouse();
+        if (current != null && current.getHouseMapId() == mapId) {
+            return current;
+        }
+
+        for (House house : World.world.getHouses().values()) {
+            if (house.getHouseMapId() == mapId && house.getOwnerId() == player.getAccID()) {
+                player.setInHouse(house);
+                return house;
+            }
+        }
+
+        return current;
+    }
+
+    private void sendPersonalInfo(Player player, House house) {
+        if (player == null || house == null) {
+            return;
+        }
+        if (house.getOwnerId() != player.getAccID()) {
+            return;
+        }
+        if (player.getCurMap() == null || player.getCurMap().getId() != house.getHouseMapId()) {
+            return;
+        }
+        StringBuilder personal = new StringBuilder("I");
+        personal.append(house.getId()).append(";")
+                .append(house.getHouseMapId()).append(";")
+                .append(house.getSale() > 0 ? "1" : "0").append(";")
+                .append(house.getAccess() > 0 ? "1" : "0").append(";")
+                .append(house.getGuildId() > 0 ? "1" : "0");
+        SocketManager.GAME_SEND_hOUSE(player, personal.toString());
+    }
+
+    public void buy(Player player, int offeredPrice)//Acheter une maison
     {
         House house = player.getInHouse();
 
+        if (house == null) {
+            return;
+        }
+
         if (World.world.getHouseManager().alreadyHaveHouse(player)) {
+            sendPurchaseAck(player, house, false, house.getSale());
             SocketManager.GAME_SEND_Im_PACKET(player, "132;1");
             return;
         }
 
-        if (player.getKamas() < house.getSale())
+        if (house.getSale() <= 0 || offeredPrice != house.getSale()) {
+            sendPurchaseAck(player, house, false, house.getSale());
             return;
+
+        }
+
+        if (player.getKamas() < house.getSale()) {
+            sendPurchaseAck(player, house, false, house.getSale());
+            return;
+        }
 
         player.setKamas(player.getKamas() - house.getSale());
 
@@ -124,28 +193,62 @@ public class HouseManager {
         }
 
         closeBuy(player);
+        sendPurchaseAck(player, house, true, 0);
         SocketManager.GAME_SEND_STATS_PACKET(player);
         ((HouseData) DatabaseManager.get(HouseData.class)).buy(player, house);
 
-        for (Player viewer : player.getCurMap().getPlayers())
-            World.world.getHouseManager().load(viewer, viewer.getCurMap().getId());
+        sendPersonalInfo(player, house);
+        refreshHouseListings(player);
 
         ((PlayerData) DatabaseManager.get(PlayerData.class)).update(player);
+    }
+
+    private void sendPurchaseAck(Player player, House house, boolean success, int price) {
+        StringBuilder packet = new StringBuilder("B");
+        packet.append(success ? 'K' : 'E').append(house.getId()).append("|")
+                .append(house.getHouseMapId()).append("|")
+                .append(price >= 0 ? price : house.getSale());
+        SocketManager.GAME_SEND_hOUSE(player, packet.toString());
     }
 
     public void sell(Player P, String packet)//Vendre une maison
     {
         House h = P.getInHouse();
-        int price = Integer.parseInt(packet);
-        if (h.isHouse(P, h)) {
-            SocketManager.GAME_SEND_hOUSE(P, "V");
-            SocketManager.GAME_SEND_hOUSE(P, "SK" + h.getId() + "|" + price);
-            //Vente de la maison
-            ((HouseData) DatabaseManager.get(HouseData.class)).sell(h, price);
-            //Rafraichir la map apr�s la mise en vente
-            for (Player z : P.getCurMap().getPlayers())
-                load(z, z.getCurMap().getId());
+        if (h == null) {
+            return;
         }
+
+        int price;
+        try {
+            price = Integer.parseInt(packet);
+        } catch (NumberFormatException e) {
+            sendSaleAck(P, h, false, h.getSale());
+            return;
+        }
+
+        if (price < 0) {
+            sendSaleAck(P, h, false, h.getSale());
+            return;
+        }
+
+        if (!h.isHouse(P, h)) {
+            sendSaleAck(P, h, false, h.getSale());
+            return;
+        }
+
+        ((HouseData) DatabaseManager.get(HouseData.class)).sell(h, price);
+        sendSaleAck(P, h, true, price);
+
+        sendPersonalInfo(P, h);
+        refreshHouseListings(P);
+    }
+
+    private void sendSaleAck(Player player, House house, boolean success, int price) {
+        StringBuilder packet = new StringBuilder("S");
+        packet.append(success ? 'K' : 'E').append(house.getId()).append("|")
+                .append(house.getHouseMapId()).append("|")
+                .append(price);
+        SocketManager.GAME_SEND_hOUSE(player, packet.toString());
     }
 
     public void closeCode(Player player) {
@@ -234,30 +337,60 @@ public class HouseManager {
                 byte HouseMaxOnGuild = (byte) Math.floor(P.getGuild().getLvl() / 10);
                 if (houseOnGuild(P.getGuild().getId()) >= HouseMaxOnGuild && P.getGuild().getId() > 2) {
                     P.send("Im1151");
+                    sendGuildInfo(P, h);
                     return;
                 }
                 if (P.getGuild().getPlayers().size() < 10 && P.getGuild().getId() > 2) {
+                    sendGuildInfo(P, h);
                     return;
                 }
                 ((HouseData) DatabaseManager.get(HouseData.class)).updateGuild(h, P.getGuild().getId(), 0);
-                parseHG(P, null);
+                h.setGuildRights(0);
+                sendGuildInfo(P, h);
+                sendPersonalInfo(P, h);
+                refreshHouseListings(P);
             } else if (packet.charAt(0) == '-') {
                 //Retire de la guilde
                 ((HouseData) DatabaseManager.get(HouseData.class)).updateGuild(h, 0, 0);
-                parseHG(P, null);
+                sendGuildInfo(P, h);
+                sendPersonalInfo(P, h);
+                refreshHouseListings(P);
             } else {
-                ((HouseData) DatabaseManager.get(HouseData.class)).updateGuild(h, h.getGuildId(), Integer.parseInt(packet));
-                h.parseIntToRight(Integer.parseInt(packet));
+                try {
+                    int rights = Integer.parseInt(packet);
+                    ((HouseData) DatabaseManager.get(HouseData.class)).updateGuild(h, h.getGuildId(), rights);
+                    h.parseIntToRight(rights);
+                    sendGuildInfo(P, h);
+                    if (h.isHouse(P, h)) {
+                        sendPersonalInfo(P, h);
+                    }
+                    refreshHouseListings(P);
+                } catch (NumberFormatException e) {
+                    sendGuildInfo(P, h);
+                }
             }
         } else {
-            if (h.getGuildId() <= 0) {
-                SocketManager.GAME_SEND_hOUSE(P, "G" + h.getId());
-            } else if (h.getGuildId() > 0) {
-                SocketManager.GAME_SEND_hOUSE(P, "G" + h.getId() + ";"
-                        + P.getGuild().getName() + ";"
-                        + P.getGuild().getEmblem() + ";" + h.getGuildRights());
+            sendGuildInfo(P, h);
+        }
+    }
+
+    private void sendGuildInfo(Player player, House house) {
+        String guildName = "";
+        String guildEmblem = "";
+        if (house.getGuildId() > 0) {
+            Guild guild = World.world.getGuild(house.getGuildId());
+            if (guild != null) {
+                guildName = guild.getName();
+                guildEmblem = guild.getEmblem();
             }
         }
+        StringBuilder packet = new StringBuilder("G");
+        packet.append(house.getId()).append(";")
+                .append(house.getHouseMapId()).append(";")
+                .append(guildName).append(";")
+                .append(guildEmblem).append(";")
+                .append(house.getGuildRights());
+        SocketManager.GAME_SEND_hOUSE(player, packet.toString());
     }
 
     public byte houseOnGuild(int GuildID) {
@@ -270,9 +403,14 @@ public class HouseManager {
 
     public void leave(Player player, String packet) {
         House h = player.getInHouse();
-        if (!h.isHouse(player, h))
+        if (h == null || !h.isHouse(player, h))
             return;
-        int Pguid = Integer.parseInt(packet);
+        int Pguid;
+        try {
+            Pguid = Integer.parseInt(packet);
+        } catch (NumberFormatException e) {
+            return;
+        }
         Player Target = World.world.getPlayer(Pguid);
         if (Target == null || !Target.isOnline() || Target.getFight() != null
                 || Target.getCurMap().getId() != player.getCurMap().getId())
@@ -294,5 +432,33 @@ public class HouseManager {
             h.getValue().setGuildId(0);
         });
         ((HouseData) DatabaseManager.get(HouseData.class)).removeGuild(guildId); //Supprime les maisons de guilde
+    }
+
+    private void refreshHouseListings(Player reference) {
+        if (reference == null) {
+            return;
+        }
+
+        House house = reference.getInHouse();
+        GameMap map;
+        int mapId;
+
+        if (house != null) {
+            mapId = house.getMapId();
+            map = World.world.getMap(mapId);
+        } else if (reference.getCurMap() != null) {
+            map = reference.getCurMap();
+            mapId = map.getId();
+        } else {
+            return;
+        }
+
+        if (map == null) {
+            return;
+        }
+
+        for (Player viewer : map.getPlayers()) {
+            load(viewer, mapId);
+        }
     }
 }

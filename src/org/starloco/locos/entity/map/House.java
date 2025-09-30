@@ -141,16 +141,17 @@ public class House {
     public void buyIt(Player P)//Acheter une maison
     {
         House h = P.getInHouse();
-        String str = "CK" + h.getId() + "|" + h.getSale();//ID + Prix
-        SocketManager.GAME_SEND_hOUSE(P, str);
+        if (h == null) {
+            return;
+        }
+        SocketManager.GAME_SEND_hOUSE(P, "C" + h.getId() + "|" + h.getHouseMapId() + "|" + h.getSale());
     }
 
     public void sellIt(Player P)//Vendre une maison
     {
         House h = P.getInHouse();
         if (isHouse(P, h)) {
-            String str = "CK" + h.getId() + "|" + h.getSale();//ID + Prix
-            SocketManager.GAME_SEND_hOUSE(P, str);
+            SocketManager.GAME_SEND_hOUSE(P, "C" + h.getId() + "|" + h.getHouseMapId() + "|" + h.getSale());
         }
     }
 

@@ -5463,24 +5463,32 @@ public class GameClient {
      * Housse Packet *
      */
     private void parseHousePacket(String packet) {
+        if (this.player == null || packet.length() < 2) {
+            return;
+        }
         switch (packet.charAt(1)) {
             case 'B'://Acheter la maison
-                packet = packet.substring(2);
-                World.world.getHouseManager().buy(this.player);
+                int offeredPrice = 0;
+                if (packet.length() > 2) {
+                    try {
+                        offeredPrice = Integer.parseInt(packet.substring(2));
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+                World.world.getHouseManager().buy(this.player, offeredPrice);
                 break;
             case 'G'://Maison de guilde
-                packet = packet.substring(2);
-                if (packet.isEmpty())
-                    packet = null;
-                World.world.getHouseManager().parseHG(this.player, packet);
+                String payload = packet.length() > 2 ? packet.substring(2) : null;
+                if (payload != null && payload.isEmpty()) {
+                    payload = null;
+                }
+                World.world.getHouseManager().parseHG(this.player, payload);
                 break;
             case 'Q'://Quitter/Expulser de la maison
-                packet = packet.substring(2);
-                World.world.getHouseManager().leave(this.player, packet);
+                World.world.getHouseManager().leave(this.player, packet.length() > 2 ? packet.substring(2) : "");
                 break;
             case 'S'://Modification du prix de vente
-                packet = packet.substring(2);
-                World.world.getHouseManager().sell(this.player, packet);
+                World.world.getHouseManager().sell(this.player, packet.length() > 2 ? packet.substring(2) : "0");
                 break;
             case 'V'://Fermer fenetre d'achat
                 World.world.getHouseManager().closeBuy(this.player);
