@@ -40,7 +40,6 @@ command.commandplayer.info.incarnam: "\n Players at Incarnam: #1"
 command.commandplayer.info.online: "\nPlayer Online: #1"
 command.commandplayer.info.online.unique: "\nOnline Players Online: #1"
 command.commandplayer.commandall.unvailable: "The channel is unavailable for an indefinite period."
-command.commandplayer.life.nosubscribe: "You must be a subscriber to use this function, subscribe for free on the website, the price of a day subscription is equivalent to one vote!"
 command.commandplayer.master.nogroup.name: "Player #1 is not in your group."
 command.commandplayer.master.nogroup: "You are not in a group yet."
 command.commandplayer.master.noking: "Only the group leader can use this command."
@@ -96,7 +95,6 @@ client.player.teleport.tileman.unlock.success: "Unlocked map #1. Credits left: #
 client.player.teleport.tileman.unlock.notenough: "Not enough tileman credits. <b><u><a href=\"https://loftus-games.fr/map?pseudo=#1\" target=\"_blank\">View unlocked maps</a></u></b>"
 client.player.teleport.tileman.locked: "You tried to enter a locked map (MapID: #1); unlock it with the command .autounlock to automatically spend credits on locked maps, .idunlock mapId to unlock a specific map, or .unlock up/down/left/right to open adjacent maps. <b><u><a href=\"https://loftus-games.fr/map?pseudo=#2\" target=\"_blank\">View unlocked maps</a></u></b>"
 
-dynamic.formuleofficiel.exp: "You have gained #1 additional experience with your subscription bonus."
 dynamic.formuleofficiel.zonebonus: "Zone bonus: +#1 experience."
 
 world.zoneXpBonus.rotation.start: "New zone experience bonuses are active for the next #1 minutes:"

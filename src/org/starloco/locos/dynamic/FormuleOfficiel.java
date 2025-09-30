@@ -117,11 +117,6 @@ public class FormuleOfficiel {
                 if(Config.modeHeroic && player.getLevel() < player.getDeadLevel()) {
                     total *= 2;
                 }
-                if(player.getLevel() != 199 && player.getAccount().isSubscribeWithoutCondition()) {
-                    long newTotal = (long) (total * 1.2);
-                    player.sendMessage(player.getLang().trans("dynamic.formuleofficiel.exp", (newTotal - total)));
-                    return newTotal;
-                }
                 return total;
             }
         } else if (object instanceof Collector) {

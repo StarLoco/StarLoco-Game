@@ -40,7 +40,6 @@ command.commandplayer.info.incarnam: "\nPlayers at Incarnam: #1"
 command.commandplayer.info.online: "\nPlayer Online: #1"
 command.commandplayer.info.online.unique: "\nJugadores en línea en línea: n.º1"
 command.commandplayer.commandall.unvailable: "El canal no está disponible por un período indefinido."
-command.commandplayer.life.nosubscribe: "Debes ser un suscriptor para usar esta función, suscríbete gratis en el sitio web, ¡el precio de una suscripción diaria equivale a un voto!"
 command.commandplayer.master.nogroup.name: "O jogador #1 não está no teu grupo."
 command.commandplayer.master.nogroup: "Ainda não estás num grupo."
 command.commandplayer.master.noking: "Apenas o líder do grupo pode usar este comando."
@@ -95,7 +94,6 @@ client.player.teleport.tileman.unlock.success: "Mapa #1 desbloqueado automaticam
 client.player.teleport.tileman.unlock.notenough: "Créditos Tileman insuficientes. <b><u><a href=\"https://loftus-games.fr/map?pseudo=#1\" target=\"_blank\">Ver mapas desbloqueados</a></u></b>"
 client.player.teleport.tileman.locked: "Tentaste entrar num mapa bloqueado (ID do mapa: #1); desbloqueia-o com o comando .autounlock para gastar créditos automaticamente em mapas bloqueados, .idunlock mapId para desbloquear um mapa específico ou .unlock up/down/left/right para abrir mapas adjacentes. <b><u><a href=\"https://loftus-games.fr/map?pseudo=#2\" target=\"_blank\">Ver mapas desbloqueados</a></u></b>"
 
-dynamic.formuleofficiel.exp: "Has ganado experiencia adicional #1 con tu bono de suscripción"
 dynamic.formuleofficiel.zonebonus: "Bônus de zona: +#1 de experiência."
 
 world.zoneXpBonus.rotation.start: "Novos bônus de experiência por zona estarão ativos pelos próximos #1 minutos:"

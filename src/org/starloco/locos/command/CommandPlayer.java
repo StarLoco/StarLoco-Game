@@ -71,10 +71,6 @@ public class CommandPlayer {
             } else  if (command(msg, "transfert")) {
                 return commandTransfert(player, msg);
             }else if (command(msg, "banque")) {
-                if (!player.getAccount().isSubscribeWithoutCondition()) {
-                    player.sendMessage(player.getLang().trans("command.commandplayer.life.nosubscribe"));
-                    return true;
-                }
                 if (player.isInPrison() || player.getFight() != null || player.getExchangeAction() != null)
                     return true;
                 player.openBank();

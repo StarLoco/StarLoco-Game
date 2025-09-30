@@ -559,8 +559,7 @@ public class Formulas {
     }
 
     public static int calculZaapCost(Player player, GameMap map1, GameMap map2) {
-        return player.getAccount().isSubscribeWithoutCondition() ? 10 :
-                10 * Math.abs((Math.abs(map2.getX() - map1.getX()) + Math.abs(map2.getY() - map1.getY()) - 1));
+        return 10 * Math.abs((Math.abs(map2.getX() - map1.getX()) + Math.abs(map2.getY() - map1.getY()) - 1));
     }
 
     public static int applyResistancesOnDamage(int elementID, int damage, Fighter target, boolean addPVPRes) {
@@ -1230,7 +1229,7 @@ public class Formulas {
                 return 0;
             if(levelsTotalDivide[0] < levelsTotalDivide[1] - 20)
                 diffLevels = -20;
-            return (int) Math.round(((100 * factor) - diffLevels + (3 * - diffGrades) + 15 * loosers.size())) * (player.getAccount().isSubscribeWithoutCondition() ? 2 : 1) ;
+            return (int) Math.round(((100 * factor) - diffLevels + (3 * - diffGrades) + 15 * loosers.size()));
         } else { // He loose
             // Variables for the loosers
             diffGrades = player.getGrade() - gradesTotalDivide[0];
