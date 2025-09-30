@@ -246,13 +246,24 @@ public class ConditionParser {
     private boolean haveQE(String req, Player player) {
         if (player == null)
             return false;
-        int id = Integer.parseInt((req.contains("==") ? req.split("==")[1] : req.split("!=")[1]));
+        boolean equals = !req.contains("!=");
+
+        // Quest conditions are stored as QE=xxx (quest finished) or QE!=xxx (quest not finished).
+        // When the quest is not implemented yet, players should not satisfy the condition.
+
+        int id;
+        try {
+            String numericPart = req.replaceAll("^.*?(\\d+)$", "$1");
+            id = Integer.parseInt(numericPart);
+        } catch (NumberFormatException e) {
+            return false;
+        }
 
         QuestProgress qp = player.getQuestProgress(id);
         if (qp == null)
-            return req.contains("==");
+            return !equals;
 
-        return qp.isFinished();
+        return equals ? qp.isFinished() : !qp.isFinished();
     }
 
     private boolean haveQT(String req, Player player) {
