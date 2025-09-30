@@ -10,9 +10,16 @@ import org.starloco.locos.kernel.Config;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class JobStat {
+
+    private static final Set<Integer> TILEMAN_20_CREDIT_JOBS = unmodifiableSet(2, 24, 26, 28, 36);
+    private static final Set<Integer> TILEMAN_15_CREDIT_JOBS = unmodifiableSet(60, 65);
+    private static final Set<Integer> TILEMAN_10_CREDIT_JOBS = unmodifiableSet(11, 13, 14, 15, 16, 17, 18, 19, 20, 27, 31, 41, 25, 56, 58);
+    private static final Set<Integer> TILEMAN_5_CREDIT_JOBS = unmodifiableSet(43, 44, 45, 46, 47, 48, 49, 50, 62, 63, 64);
 
     private int id;
     private Job template;
@@ -101,12 +108,14 @@ public class JobStat {
         this.posActions = JobConstant.getPosActionsToJob(this.template.getId(), this.lvl);
 
         if (Config.modeTileman && P != null && this.lvl % 10 == 0) {
-            int reward = 10;
-            P.setTilemanCredits(P.getTilemanCredits() + reward);
-            if (P.isOnline()) {
-                P.sendTypeMessage(
-                        P.getLang().trans("command.commandplayer.tileman.title"),
-                        P.getLang().trans("job.levelup.tileman.reward", this.lvl, reward));
+            int reward = getTilemanRewardForJob(this.template.getId());
+            if (reward > 0) {
+                P.setTilemanCredits(P.getTilemanCredits() + reward);
+                if (P.isOnline()) {
+                    P.sendTypeMessage(
+                            P.getLang().trans("command.commandplayer.tileman.title"),
+                            P.getLang().trans("job.levelup.tileman.reward", this.lvl, reward));
+                }
             }
         }
 
@@ -161,5 +170,27 @@ public class JobStat {
             if (JA.getId() == id)
                 return true;
         return false;
+    }
+
+    private static Set<Integer> unmodifiableSet(Integer... ids) {
+        Set<Integer> set = new HashSet<>();
+        Collections.addAll(set, ids);
+        return Collections.unmodifiableSet(set);
+    }
+
+    private static int getTilemanRewardForJob(int jobId) {
+        if (TILEMAN_20_CREDIT_JOBS.contains(jobId)) {
+            return 20;
+        }
+        if (TILEMAN_15_CREDIT_JOBS.contains(jobId)) {
+            return 15;
+        }
+        if (TILEMAN_10_CREDIT_JOBS.contains(jobId)) {
+            return 10;
+        }
+        if (TILEMAN_5_CREDIT_JOBS.contains(jobId)) {
+            return 5;
+        }
+        return 0;
     }
 }

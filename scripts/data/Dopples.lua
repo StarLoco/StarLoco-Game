@@ -57,6 +57,13 @@ local doploonSales = {
     {item=814, price=70}, -- CHA
 }
 
+local keychainTemplateID = 10207
+local keychainMessages = {
+    alreadyOwned = "npc.dopple.trade.keychain.already",
+    received = "npc.dopple.trade.keychain.received",
+    notEnough = "npc.dopple.trade.keychain.missingdoploons",
+}
+
 ---@param p Player
 ---@return number
 local gradeForPlayer = function(p)
@@ -215,13 +222,24 @@ local function makeTradeMenu(info)
     local scrollSizeRID = {7356, 7357, 7358, 7359} -- little/medium/big/powerful
     local scrollStatRID = {7364, 7362, 7360, 7365, 7363, 7361} -- WIS / CHA / AGI / VIT / STR / INT
     local classDoploonRID = {7395, 7396} -- each / this temple
+    local keychainRID = 6701
 
 
     return function(p, answer)
         if answer == info.dialog.trade then
-            local responses = {exitRID, scrollRID}
+            local responses = {keychainRID, scrollRID, exitRID}
 
             p:ask(7108, responses)
+        elseif answer == keychainRID then
+            if p:getItem(keychainTemplateID, 1) then
+                p:sendServerMessage(keychainMessages.alreadyOwned, true)
+            elseif p:consumeItem(info.doploon, 1) then
+                p:addItem(keychainTemplateID, 1)
+                p:sendServerMessage(keychainMessages.received, true)
+            else
+                p:sendServerMessage(keychainMessages.notEnough, true)
+            end
+            p:endDialog()
         elseif answer == scrollRID then p:ask(7510, scrollSizeRID)
         elseif table.contains(scrollSizeRID, answer) then
             p:setCtxVal(ctxScrollSize, answer)

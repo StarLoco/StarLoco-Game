@@ -282,7 +282,28 @@ public class SPlayer extends DefaultUserdata<Player> {
     @SuppressWarnings("unused")
     private static void sendServerMessage(Player p, ArgumentIterator args) {
         String message = args.nextString().toString();
-        p.sendServerMessage(message);
+        boolean translate = args.nextOptionalBoolean(false);
+        Table replacements = args.nextOptionalTable(null);
+
+        if (translate) {
+            Object[] values = new Object[0];
+            if (replacements != null) {
+                int len = (int) replacements.rawlen();
+                values = new Object[len];
+
+                for (int i = 0; i < len; i++) {
+                    Object value = replacements.rawget(i + 1);
+                    if (value instanceof ByteString) {
+                        value = value.toString();
+                    }
+                    values[i] = value;
+                }
+            }
+
+            p.sendServerMessage(p.getLang().trans(message, values));
+        } else {
+            p.sendServerMessage(message);
+        }
     }
 
     @SuppressWarnings("unused")
