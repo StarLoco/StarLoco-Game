@@ -559,7 +559,8 @@ public class Formulas {
     }
 
     public static int calculZaapCost(Player player, GameMap map1, GameMap map2) {
-        return 10 * Math.abs((Math.abs(map2.getX() - map1.getX()) + Math.abs(map2.getY() - map1.getY()) - 1));
+        int distance = Math.abs(map2.getX() - map1.getX()) + Math.abs(map2.getY() - map1.getY()) - 1;
+        return Math.max(0, 10 * distance);
     }
 
     public static int applyResistancesOnDamage(int elementID, int damage, Fighter target, boolean addPVPRes) {
