@@ -345,13 +345,14 @@ public class HouseManager {
                     return;
                 }
                 ((HouseData) DatabaseManager.get(HouseData.class)).updateGuild(h, P.getGuild().getId(), 0);
-                h.setGuildRights(0);
+                h.parseIntToRight(0);
                 sendGuildInfo(P, h);
                 sendPersonalInfo(P, h);
                 refreshHouseListings(P);
             } else if (packet.charAt(0) == '-') {
                 //Retire de la guilde
                 ((HouseData) DatabaseManager.get(HouseData.class)).updateGuild(h, 0, 0);
+                h.parseIntToRight(0);
                 sendGuildInfo(P, h);
                 sendPersonalInfo(P, h);
                 refreshHouseListings(P);
@@ -388,8 +389,10 @@ public class HouseManager {
         packet.append(house.getId()).append(";")
                 .append(house.getHouseMapId()).append(";")
                 .append(guildName).append(";")
-                .append(guildEmblem).append(";")
-                .append(house.getGuildRights());
+                .append(guildEmblem).append(";");
+        if (house.getGuildId() > 0) {
+            packet.append(house.getGuildRights());
+        }
         SocketManager.GAME_SEND_hOUSE(player, packet.toString());
     }
 
