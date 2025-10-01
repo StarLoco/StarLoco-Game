@@ -151,13 +151,13 @@ public class House {
     {
         House h = P.getInHouse();
         if (isHouse(P, h)) {
-            SocketManager.GAME_SEND_hOUSE(P, "C" + h.getId() + "|" + h.getHouseMapId() + "|" + h.getSale());
+            SocketManager.GAME_SEND_hOUSE(P, "CK" + h.getId() + "|" + h.getHouseMapId() + "|" + h.getSale());
         }
     }
 
     public boolean isHouse(Player P, House h)//Savoir si c'est sa maison
     {
-        return h.getOwnerId() == P.getAccID();
+        return h != null && h.getOwnerId() == P.getAccID();
     }
 
     public void lock(Player player) {
