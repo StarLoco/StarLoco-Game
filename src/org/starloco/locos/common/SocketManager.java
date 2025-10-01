@@ -1718,7 +1718,28 @@ public class SocketManager {
 
             long xpMin = xpTable.minXpAt(g.getLvl());
             long xpMax = xpTable.maxXpAt(g.getLvl());
-            send(p, "gIG" + (g.haveTenMembers() ? 1 : 0) + "|" + g.getLvl() + "|" + xpMin + "|" + g.getXp() + "|" + xpMax);
+            StringBuilder packet = new StringBuilder("gIG");
+            packet.append(g.haveTenMembers() ? 1 : 0).append("|")
+                    .append(g.getLvl()).append("|")
+                    .append(xpMin).append("|")
+                    .append(g.getXp()).append("|")
+                    .append(xpMax).append("|")
+                    .append(g.getNoteTimestamp()).append("|")
+                    .append(g.getNoteAuthor()).append("|")
+                    .append(g.getNote());
+            send(p, packet.toString());
+        }
+    }
+
+    public static void GAME_SEND_gII_PACKET(Player p, Guild g) {
+        if (g == null) {
+            send(p, "gII");
+        } else {
+            StringBuilder packet = new StringBuilder("gII");
+            packet.append(g.getInformationTimestamp()).append("|")
+                    .append(g.getInformationAuthor()).append("|")
+                    .append(g.getInformation());
+            send(p, packet.toString());
         }
     }
 

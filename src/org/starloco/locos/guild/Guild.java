@@ -28,6 +28,12 @@ public class Guild {
     private final Map<Integer, GuildMember> members = new TreeMap<>();
     private final Map<Integer, SortStats> spells = new HashMap<>(); // <Id, Level>
     private final Map<Integer, Integer> stats = new HashMap<>(); // <Effect, Quantity>
+    private String note = "";
+    private long noteTimestamp = 0;
+    private String noteAuthor = "";
+    private String information = "";
+    private long informationTimestamp = 0;
+    private String informationAuthor = "";
 
     public Guild(String name, String emblem) {
         this.name = name;
@@ -40,7 +46,8 @@ public class Guild {
         ((GuildData) DatabaseManager.get(GuildData.class)).insert(this);
     }
 
-    public Guild(int id, String name, String emblem, int lvl, long xp, int capital, int nbCollectors, String sorts, String stats, long date) {
+    public Guild(int id, String name, String emblem, int lvl, long xp, int capital, int nbCollectors, String sorts, String stats, long date,
+                 String note, long noteTimestamp, String noteAuthor, String information, long informationTimestamp, String informationAuthor) {
         this.id = id;
         this.name = name;
         this.emblem = emblem;
@@ -51,6 +58,12 @@ public class Guild {
         this.date = date;
         this.decompileSpell(sorts);
         this.decompileStats(stats);
+        this.note = note == null ? "" : note;
+        this.noteTimestamp = noteTimestamp;
+        this.noteAuthor = noteAuthor == null ? "" : noteAuthor;
+        this.information = information == null ? "" : information;
+        this.informationTimestamp = informationTimestamp;
+        this.informationAuthor = informationAuthor == null ? "" : informationAuthor;
     }
 
     public void addMember(int id, int r, byte pXp, long x, int ri, String lastCo) {
@@ -236,6 +249,42 @@ public class Guild {
 
     public int getStats(int id) {
         return stats.get(id);
+    }
+
+    public String getNote() {
+        return note == null ? "" : note;
+    }
+
+    public long getNoteTimestamp() {
+        return noteTimestamp;
+    }
+
+    public String getNoteAuthor() {
+        return noteAuthor == null ? "" : noteAuthor;
+    }
+
+    public String getInformation() {
+        return information == null ? "" : information;
+    }
+
+    public long getInformationTimestamp() {
+        return informationTimestamp;
+    }
+
+    public String getInformationAuthor() {
+        return informationAuthor == null ? "" : informationAuthor;
+    }
+
+    public void setNote(String note, Player editor) {
+        this.note = note == null ? "" : note;
+        this.noteTimestamp = System.currentTimeMillis();
+        this.noteAuthor = editor != null ? editor.getName() : "";
+    }
+
+    public void setInformation(String information, Player editor) {
+        this.information = information == null ? "" : information;
+        this.informationTimestamp = System.currentTimeMillis();
+        this.informationAuthor = editor != null ? editor.getName() : "";
     }
 
     //region Parse packet

@@ -12650,6 +12650,12 @@ CREATE TABLE `world_guilds`  (
   `spells` varchar(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '462;0|461;0|460;0|459;0|458;0|457;0|456;0|455;0|454;0|453;0|452;0|451;0|',
   `stats` varchar(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '176;100|158;1000|124;100|',
   `date` bigint(20) NOT NULL,
+  `note` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
+  `noteTimestamp` bigint(20) NOT NULL DEFAULT 0,
+  `noteAuthor` varchar(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '',
+  `information` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
+  `informationTimestamp` bigint(20) NOT NULL DEFAULT 0,
+  `informationAuthor` varchar(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '',
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `id`(`id`) USING BTREE
 ) ENGINE = MyISAM AUTO_INCREMENT = 1 CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;

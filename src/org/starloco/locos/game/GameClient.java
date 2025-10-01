@@ -4808,6 +4808,9 @@ public class GameClient {
             case 'I'://Infos
                 getInfos(packet.charAt(2));
                 break;
+            case 'E':
+                editGuildData(packet);
+                break;
             case 'J'://Join
                 invitationGuild(packet.substring(2));
                 break;
@@ -5150,6 +5153,9 @@ public class GameClient {
             case 'G'://General
                 SocketManager.GAME_SEND_gIG_PACKET(this.player, this.player.getGuild());
                 break;
+            case 'I'://Informations
+                SocketManager.GAME_SEND_gII_PACKET(this.player, this.player.getGuild());
+                break;
             case 'H'://House
                 SocketManager.GAME_SEND_gIH_PACKET(this.player, World.world.getHouseManager().parseHouseToGuild(this.player));
                 break;
@@ -5161,6 +5167,71 @@ public class GameClient {
                 Collector.parseAttaque(this.player, this.player.getGuild().getId());
                 Collector.parseDefense(this.player, this.player.getGuild().getId());
                 break;
+        }
+    }
+
+    private void editGuildData(String packet) {
+        if (this.player == null || this.player.getGuild() == null) {
+            return;
+        }
+        if (packet.length() < 3) {
+            return;
+        }
+
+        char sub = packet.charAt(2);
+        String data = packet.length() > 3 ? packet.substring(3) : "";
+
+        switch (sub) {
+            case 'N':
+                editGuildNote(data);
+                break;
+            case 'I':
+                editGuildInformation(data);
+                break;
+        }
+    }
+
+    private void editGuildNote(String note) {
+        Guild guild = this.player.getGuild();
+        GuildMember guildMember = this.player.getGuildMember();
+
+        if (guild == null || guildMember == null) {
+            return;
+        }
+
+        if (!guildMember.canDo(Constant.G_RIGHT)) {
+            return;
+        }
+
+        guild.setNote(note, this.player);
+        DatabaseManager.get(GuildData.class).update(guild);
+
+        for (Player member : guild.getPlayers()) {
+            if (member != null && member.isOnline()) {
+                SocketManager.GAME_SEND_gIG_PACKET(member, guild);
+            }
+        }
+    }
+
+    private void editGuildInformation(String information) {
+        Guild guild = this.player.getGuild();
+        GuildMember guildMember = this.player.getGuildMember();
+
+        if (guild == null || guildMember == null) {
+            return;
+        }
+
+        if (!guildMember.canDo(Constant.G_RIGHT)) {
+            return;
+        }
+
+        guild.setInformation(information, this.player);
+        DatabaseManager.get(GuildData.class).update(guild);
+
+        for (Player member : guild.getPlayers()) {
+            if (member != null && member.isOnline()) {
+                SocketManager.GAME_SEND_gII_PACKET(member, guild);
+            }
         }
     }
 
