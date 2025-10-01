@@ -18,7 +18,15 @@ map.mobGroupsMaxSize = 8
 -- '0;0;0;0;0;0;0' forbiddens -> capabilities ? Or script ?
 
 map.onMovementEnd = {
-	[387] = moveEndTeleport(2018, 281),
+        [387] = moveEndTeleport(2018, 281),
 }
+
+map.onObjectUse[282] = function(p, skillId)
+    if skillId ~= 0 then
+        return false
+    end
+
+    return p:learnEmote(3)
+end
 
 

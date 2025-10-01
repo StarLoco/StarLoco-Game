@@ -14,3 +14,12 @@ map.positions = "dceyfifrfHfTgogA|cCcOcRc-dndxfOgs"
 map.capabilities = 47
 --TODO: ADD EMOTE
 
+map.onObjectUse[148] = function(p, skillId)
+    if skillId ~= 0 then
+        return false
+    end
+
+    return p:learnEmote(9)
+end
+
+
