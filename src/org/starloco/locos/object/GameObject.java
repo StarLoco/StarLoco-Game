@@ -87,6 +87,26 @@ public class GameObject {
         return null;
     }
 
+    public GameObject cloneForMimibiote(int quantity) {
+        Map<Integer, Integer> maps = new HashMap<>(this.getStats().getEffects());
+        Stats newStats = new Stats(maps);
+        ArrayList<SpellEffect> effects = new ArrayList<>();
+        for(SpellEffect effect : this.getEffects()) {
+            effects.add(effect.clone());
+        }
+        Map<Integer, Integer> soulStats = new HashMap<>(this.getSoulStat());
+        Map<Integer, String> txtStats = new HashMap<>(this.getTxtStat());
+        txtStats.remove(Constant.STATS_MIMI_ID);
+        txtStats.remove(Constant.STATS_MIMI_NAME);
+        txtStats.remove(Constant.STATS_MIMIBIOTE_LEGACY);
+        GameObject object = new GameObject(-1, this.getTemplate().getId(), quantity,
+                Constant.ITEM_POS_NO_EQUIPED, newStats, effects, soulStats, txtStats, this.getPuit());
+        if(((ObjectData) DatabaseManager.get(ObjectData.class)).insert(object)) {
+            return object;
+        }
+        return null;
+    }
+
     public void setId(int id) {
         this.guid = id;
     }
@@ -141,9 +161,34 @@ public class GameObject {
                     int id = Integer.parseInt(stats[0], 16);
 
 
-                    if(id == Constant.STATS_MIMIBIOTE) {
-                        final String[] data = split.split("#");
-                        txtStats.put(id, data[2] + ";" + data[3]);
+                    if(id == Constant.STATS_MIMI_NAME) {
+                        if(stats.length >= 5) {
+                            txtStats.put(id, stats[4]);
+                        }
+                        continue;
+                    }
+                    if(id == Constant.STATS_MIMI_ID) {
+                        if(stats.length >= 4) {
+                            String value = stats[3];
+                            if(stats.length >= 5 && !stats[4].isEmpty()) {
+                                value = stats[4];
+                            }
+                            if(value != null && !value.isEmpty()) {
+                                txtStats.put(id, value.contains(";") ? value.split(";")[0] : value);
+                            }
+                        }
+                        continue;
+                    }
+                    if(id == Constant.STATS_MIMIBIOTE_LEGACY) {
+                        try {
+                            String[] data = split.split("#");
+                            int templateId = Integer.parseInt(data[3], 16);
+                            txtStats.put(Constant.STATS_MIMI_ID, String.valueOf(templateId));
+                            if(World.world.getObjTemplate(templateId) != null) {
+                                txtStats.put(Constant.STATS_MIMI_NAME, World.world.getObjTemplate(templateId).getName());
+                            }
+                        } catch (Exception ignored) {
+                        }
                         continue;
                     }
                     if (id >= 281 && id <= 294) {
@@ -411,9 +456,10 @@ public class GameObject {
                     else
                         stats.append(Integer.toHexString(entry.getKey())).append(Formulas.convertToDate(Long.parseLong(entry.getValue())));
                 }
-            } else if(entry.getKey() == Constant.STATS_MIMIBIOTE) {
-                final String[] data = entry.getValue().split(";");
-                stats.append(Integer.toHexString(Constant.STATS_MIMIBIOTE)).append("##").append(data[0]).append("#").append(data[1]);
+            } else if(entry.getKey() == Constant.STATS_MIMI_NAME) {
+                stats.append(Integer.toHexString(Constant.STATS_MIMI_NAME)).append("#0#0#0#").append(entry.getValue());
+            } else if(entry.getKey() == Constant.STATS_MIMI_ID) {
+                stats.append(Integer.toHexString(Constant.STATS_MIMI_ID)).append("#0#0#").append(entry.getValue());
             } else if (entry.getKey() == Constant.STATS_CHANGE_BY || entry.getKey() == Constant.STATS_NAME_TRAQUE || entry.getKey() == Constant.STATS_OWNER_1) {
                 stats.append(Integer.toHexString(entry.getKey())).append("####").append(entry.getValue());
             } else if (entry.getKey() == Constant.STATS_GRADE_TRAQUE || entry.getKey() == Constant.STATS_ALIGNEMENT_TRAQUE || entry.getKey() == Constant.STATS_NIVEAU_TRAQUE) {
@@ -600,9 +646,10 @@ public class GameObject {
                             && entry.getKey() == Constant.STATS_PETS_EPO)
                         stats.append(Integer.toHexString(entry.getKey())).append("#").append(Integer.toHexString(p.getIsEupeoh() ? 1 : 0)).append("#0#").append(Integer.toHexString(p.getIsEupeoh() ? 1 : 0));
                 }
-            } else if(entry.getKey() == Constant.STATS_MIMIBIOTE) {
-                final String[] data = entry.getValue().split(";");
-                stats.append(Integer.toHexString(Constant.STATS_MIMIBIOTE)).append("#0#").append(data[0]).append("#").append(data[1]);
+            } else if(entry.getKey() == Constant.STATS_MIMI_NAME) {
+                stats.append(Integer.toHexString(Constant.STATS_MIMI_NAME)).append("#0#0#0#").append(entry.getValue());
+            } else if(entry.getKey() == Constant.STATS_MIMI_ID) {
+                stats.append(Integer.toHexString(Constant.STATS_MIMI_ID)).append("#0#0#").append(entry.getValue());
             } else {
                 stats.append(Integer.toHexString(entry.getKey())).append("#0#0#0#").append(entry.getValue());
             }
@@ -1190,14 +1237,25 @@ public class GameObject {
     }
 
     public int getAppearanceTemplateId() {
-        if(getTxtStat().get(Constant.STATS_MIMIBIOTE) != null) {
-            return Integer.parseInt(getTxtStat().get(Constant.STATS_MIMIBIOTE).split(";")[1], 16);
+        String value = getTxtStat().get(Constant.STATS_MIMI_ID);
+        if(value != null) {
+            try {
+                String[] parts = value.split(";");
+                return Integer.parseInt(parts[0]);
+            } catch (NumberFormatException ignored) {
+            }
         }
         return this.getTemplate().getId();
     }
 
     public boolean isMimibiote() {
-        return getTxtStat().get(Constant.STATS_MIMIBIOTE) != null;
+        return getTxtStat().get(Constant.STATS_MIMI_ID) != null;
+    }
+
+    public void clearMimibiote() {
+        getTxtStat().remove(Constant.STATS_MIMI_ID);
+        getTxtStat().remove(Constant.STATS_MIMI_NAME);
+        getTxtStat().remove(Constant.STATS_MIMIBIOTE_LEGACY);
     }
     public SItem scripted() {
         return this.scriptVal;

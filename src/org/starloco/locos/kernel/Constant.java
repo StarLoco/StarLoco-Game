@@ -238,8 +238,10 @@ public class Constant {
     //Buff d�clench� en cas de frappe
     public static final int[] ON_HIT_BUFFS = {9, 85, 86, 87, 88, 89, 79, 107, 788, 606, 607, 608, 609, 611};
 
-    public static final int STATS_MIMIBIOTE = 969; // 3C9
-    public static final byte ID_TEMPLATE_MIMIBIOTE = 4;
+    public static final int STATS_MIMI_NAME = 975; // 3CF
+    public static final int STATS_MIMI_ID = 1100; // 44C
+    public static final int STATS_MIMIBIOTE_LEGACY = 969; // 3C9
+    public static final int ID_TEMPLATE_MIMIBIOTE = 4;
     //Effects
     public static final int STATS_ADD_PM2 = 78;
     public static final int STATS_REM_PA = 101;
@@ -3948,8 +3950,19 @@ public class Constant {
     }
 
     public static boolean isTypeForMimibiote(final int type) {
-        return type == Constant.ITEM_TYPE_COIFFE || type == Constant.ITEM_TYPE_CAPE ||
-                type == Constant.ITEM_TYPE_BOUCLIER || type == Constant.ITEM_TYPE_SAC_DOS || isTypeWeapon(type);
+        switch (type) {
+            case ITEM_TYPE_CAPE:
+            case ITEM_TYPE_COIFFE:
+            case ITEM_TYPE_BOUCLIER:
+            case ITEM_TYPE_FAMILIER:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    public static boolean MimibioteItem(final int type) {
+        return isTypeForMimibiote(type);
     }
 
     public static byte getColorByElement(int element) {

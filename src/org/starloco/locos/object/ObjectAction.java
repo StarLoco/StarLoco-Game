@@ -734,6 +734,12 @@ public class ObjectAction {
 
                     case 40://Ajout de crédits Tileman.
                         if (player0.getFight() != null) return;
+                        if (object.getTemplate().getId() == Constant.ID_TEMPLATE_MIMIBIOTE) {
+                            player.send("AEi");
+                            isOk = false;
+                            send = false;
+                            break;
+                        }
                         String tilemanTitle = player.getLang().trans("command.commandplayer.tileman.title");
                         if (!Config.modeTileman) {
                             player.sendTypeMessage(tilemanTitle, player.getLang().trans("object.objectaction.tilemancredit.disabled"));

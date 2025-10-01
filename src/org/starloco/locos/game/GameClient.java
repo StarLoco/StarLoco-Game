@@ -322,98 +322,152 @@ public class GameClient {
     }
 
     private void mimibiote(String packet) {
-        //TODO: Implement
-        if (packet.charAt(2) == 'i') {
-            if (packet.charAt(3) == '1') {
-                createMimibiote(packet);
-            } else if (packet.charAt(3) == '0') {
-                dissociateMimibiote(packet);
+        if (packet.length() < 4 || packet.charAt(2) != 'i') {
+            return;
+        }
+        switch (packet.charAt(3)) {
+            case '1':
+                applyMimibiote(packet);
+                break;
+            case '0':
+                removeMimibiote(packet);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void sendMimibioteMessage(String key) {
+        String title = this.player.getLang().trans("game.gameclient.mimibiote.title");
+        this.player.sendTypeMessage(title, this.player.getLang().trans(key));
+    }
+
+    private String[] extractMimibiotePayload(String packet, int expectedLength) {
+        if (packet.length() < 5) {
+            return null;
+        }
+        String payload = packet.substring(5);
+        String[] parts = payload.split("\\|");
+        if (parts.length < expectedLength) {
+            return null;
+        }
+        return parts;
+    }
+
+    private void applyMimibiote(String packet) {
+        if (this.player.getFight() != null) {
+            return;
+        }
+        if (!this.player.hasItemTemplate(Constant.ID_TEMPLATE_MIMIBIOTE, 1, false)) {
+            sendMimibioteMessage("game.gameclient.mimibiote.error.missing");
+            return;
+        }
+        String[] parts = extractMimibiotePayload(packet, 2);
+        if (parts == null) {
+            sendMimibioteMessage("game.gameclient.mimibiote.error.invalid");
+            return;
+        }
+        int statsGuid;
+        int appearanceGuid;
+        try {
+            statsGuid = Integer.parseInt(parts[0]);
+            appearanceGuid = Integer.parseInt(parts[1]);
+        } catch (NumberFormatException e) {
+            sendMimibioteMessage("game.gameclient.mimibiote.error.invalid");
+            return;
+        }
+        if (statsGuid == appearanceGuid) {
+            sendMimibioteMessage("game.gameclient.mimibiote.error.same");
+            return;
+        }
+        GameObject statHolder = World.world.getGameObject(statsGuid);
+        GameObject appearanceHolder = World.world.getGameObject(appearanceGuid);
+        if (statHolder == null || appearanceHolder == null || !this.player.hasItemGuid(statsGuid) || !this.player.hasItemGuid(appearanceGuid)) {
+            sendMimibioteMessage("game.gameclient.mimibiote.error.ownership");
+            return;
+        }
+        if (statHolder.getPosition() != Constant.ITEM_POS_NO_EQUIPED || appearanceHolder.getPosition() != Constant.ITEM_POS_NO_EQUIPED) {
+            sendMimibioteMessage("game.gameclient.mimibiote.error.equipped");
+            return;
+        }
+        if (!Constant.MimibioteItem(statHolder.getTemplate().getType()) || statHolder.getTemplate().getType() != appearanceHolder.getTemplate().getType()) {
+            sendMimibioteMessage("game.gameclient.mimibiote.error.type");
+            return;
+        }
+        if (statHolder.isMimibiote() || appearanceHolder.isMimibiote()) {
+            sendMimibioteMessage("game.gameclient.mimibiote.error.type");
+            return;
+        }
+        GameObject itemToModify = statHolder;
+        if (statHolder.getQuantity() > 1) {
+            GameObject clone = statHolder.cloneForMimibiote(1);
+            if (clone == null) {
+                sendMimibioteMessage("game.gameclient.mimibiote.error.invalid");
+                return;
             }
+            if (this.player.addItem(clone, false, false)) {
+                World.world.addGameObject(clone);
+            } else {
+                World.world.removeGameObject(clone.getGuid());
+                DatabaseManager.get(ObjectData.class).delete(clone);
+                sendMimibioteMessage("game.gameclient.mimibiote.error.invalid");
+                return;
+            }
+            this.player.removeItem(statHolder.getGuid(), 1, true, false);
+            itemToModify = clone;
         }
+        itemToModify.clearMimibiote();
+        ObjectTemplate appearanceTemplate = appearanceHolder.getTemplate();
+        if (appearanceTemplate == null) {
+            sendMimibioteMessage("game.gameclient.mimibiote.error.type");
+            return;
+        }
+        itemToModify.addTxtStat(Constant.STATS_MIMI_NAME, appearanceTemplate.getName());
+        itemToModify.addTxtStat(Constant.STATS_MIMI_ID, String.valueOf(appearanceTemplate.getId()));
+        this.player.removeItem(appearanceGuid, 1, true, true);
+        GameObject mimibioteItem = this.player.getItemTemplate(Constant.ID_TEMPLATE_MIMIBIOTE, 1);
+        if (mimibioteItem != null) {
+            this.player.removeItem(mimibioteItem.getGuid(), 1, true, true);
+        }
+        SocketManager.GAME_SEND_UPDATE_ITEM(this.player, itemToModify);
+        SocketManager.GAME_SEND_ASK(this.player.getGameClient(), this.player);
+        SocketManager.GAME_SEND_SPELL_LIST(this.player);
+        sendMimibioteMessage("game.gameclient.mimibiote.success");
     }
 
-    private void createMimibiote(String packet)
-    {
-        if(this.player.getFight() != null) return;
-        final String[] datas = packet.split("\\|");
-        if(datas.length < 3) return;
-
-        int idItemToKeep;
-        int idItemToDelete;
-
+    private void removeMimibiote(String packet) {
+        if (this.player.getFight() != null) {
+            return;
+        }
+        String[] parts = extractMimibiotePayload(packet, 1);
+        if (parts == null) {
+            sendMimibioteMessage("game.gameclient.mimibiote.error.invalid");
+            return;
+        }
+        int itemGuid;
         try {
-            idItemToKeep = Integer.parseInt(datas[1]);
-            idItemToDelete = Integer.parseInt(datas[2]);
-        }catch(NumberFormatException e) {
+            itemGuid = Integer.parseInt(parts[0]);
+        } catch (NumberFormatException e) {
+            sendMimibioteMessage("game.gameclient.mimibiote.error.invalid");
             return;
         }
-
-        final GameObject mimibiote = this.player.getItemTemplate(Constant.ID_TEMPLATE_MIMIBIOTE);
-        if(mimibiote == null) return;
-
-        final GameObject itemToKeep = World.world.getGameObject(idItemToKeep);
-        final GameObject itemToDelete = World.world.getGameObject(idItemToDelete);
-
-        if(itemToKeep == null || itemToDelete == null) return;
-        if(!this.player.hasItemGuid(idItemToKeep) || !this.player.hasItemGuid(idItemToDelete)) return;
-        if(itemToDelete.getPosition() != Constant.ITEM_POS_NO_EQUIPED || itemToKeep.getPosition() != Constant.ITEM_POS_NO_EQUIPED) return;
-        if(itemToKeep.isMimibiote() || itemToDelete.isMimibiote()) return;
-        if(itemToKeep.getTemplate().getLevel() < itemToDelete.getTemplate().getLevel()) return;
-        if(itemToKeep.getTemplate().getType() != itemToDelete.getTemplate().getType()) return;
-        if(!Constant.isTypeForMimibiote(itemToKeep.getTemplate().getType())) return;
-
-
-        // OK
-        final String guid = Integer.toHexString(itemToDelete.getGuid());
-        final String id = Integer.toHexString(itemToDelete.getTemplate().getId());
-        itemToKeep.addTxtStat(Constant.STATS_MIMIBIOTE, guid+";"+id); // setModification est dedans
-        this.player.removeItem(idItemToDelete, 1, true, false);
-        this.player.removeItem(mimibiote.getGuid(), 1, true, true);
-        SocketManager.GAME_SEND_UPDATE_ITEM(player, itemToKeep);
-        SocketManager.GAME_SEND_Im_PACKET(this.player, "022;" + 1 + "~" + itemToDelete.getTemplate().getId());
-        SocketManager.GAME_SEND_Im_PACKET(this.player, "022;" + 1 + "~" + mimibiote.getTemplate().getId());
-
-    }
-
-    private void dissociateMimibiote(String packet)
-    {
-        if(this.player.getFight() != null) return;
-        final String[] datas = packet.split("\\|");
-        if(datas.length < 2) return;
-
-        int idItem;
-
-        try {
-            idItem = Integer.parseInt(datas[1]);
-        }catch(NumberFormatException e) {
+        GameObject item = World.world.getGameObject(itemGuid);
+        if (item == null || !this.player.hasItemGuid(itemGuid)) {
+            sendMimibioteMessage("game.gameclient.mimibiote.error.ownership");
             return;
         }
-
-        final GameObject item = World.world.getGameObject(idItem);
-        if(item == null) return;
-        if(!this.player.hasItemGuid(idItem)) return;
-        if(!item.isMimibiote()) return;
-
-        final GameObject mimibiote = World.world.getObjTemplate(Constant.ID_TEMPLATE_MIMIBIOTE).createNewItem(1, false);
-        final int idApparat = Integer.parseInt(item.getTxtStat().get(Constant.STATS_MIMIBIOTE).split(";")[0], 16);
-        final GameObject apparat = World.world.getGameObject(idApparat);
-
-        if(apparat == null)
-        {
-            this.player.sendMessage("Merci de contacter un administrateur. L'objet avec comme ID " + idApparat + " a disparu ...");
+        if (!item.isMimibiote()) {
+            sendMimibioteMessage("game.gameclient.mimibiote.error.nomimic");
             return;
         }
-
-        if(this.player.addItem(mimibiote, true, false))
-            World.world.addGameObject(mimibiote);
-        this.player.addItem(apparat, true, false);
-        item.getTxtStat().remove(Constant.STATS_MIMIBIOTE); // setModification est dedans
-        SocketManager.GAME_SEND_UPDATE_ITEM(player, item);
-        if(item.getPosition() != Constant.ITEM_POS_NO_EQUIPED)
+        item.clearMimibiote();
+        SocketManager.GAME_SEND_UPDATE_ITEM(this.player, item);
+        if (item.getPosition() != Constant.ITEM_POS_NO_EQUIPED) {
             SocketManager.GAME_SEND_ON_EQUIP_ITEM(this.player.getCurMap(), this.player);
-
-        SocketManager.GAME_SEND_Im_PACKET(this.player, "021;" + 1 + "~" + apparat.getTemplate().getId());
-        SocketManager.GAME_SEND_Im_PACKET(this.player, "021;" + 1 + "~" + mimibiote.getTemplate().getId());
+        }
+        SocketManager.GAME_SEND_ASK(this.player.getGameClient(), this.player);
+        SocketManager.GAME_SEND_SPELL_LIST(this.player);
+        sendMimibioteMessage("game.gameclient.mimibiote.remove.success");
     }
 
     private void addCharacter(String packet) {

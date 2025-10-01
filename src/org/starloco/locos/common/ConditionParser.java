@@ -556,7 +556,7 @@ public class ConditionParser {
     }
 
     public boolean stackIfSimilar(GameObject item, GameObject newItem, boolean stack) {
-        if(item.getTxtStat().get(Constant.STATS_MIMIBIOTE) != null || newItem.getTxtStat().get(Constant.STATS_MIMIBIOTE) != null)
+        if(item.isMimibiote() || newItem.isMimibiote())
             return false;
 
         switch (item.getTemplate().getId()) {
