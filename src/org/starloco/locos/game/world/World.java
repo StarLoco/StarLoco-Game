@@ -1145,25 +1145,36 @@ public class World implements Scripted<SWorld> {
         StringBuilder packet = new StringBuilder();
         packet.append(enclosMax);
 
-        for (Entry<Integer, MountPark> mp : MountPark.entrySet()) {
-            if (mp.getValue().getGuild() != null
-                    && mp.getValue().getGuild().getId() == GuildID) {
-                packet.append("|").append(mp.getValue().getMap()).append(";").append(mp.getValue().getSize()).append(";").append(mp.getValue().getMaxObject());// Nombre d'objets pour le dernier
-                if (mp.getValue().getListOfRaising().size() > 0) {
-                    packet.append(";");
-                    boolean primero = false;
-                    for (Integer id : mp.getValue().getListOfRaising()) {
-                        Mount dd = getMountById(id);
-                        if (dd != null) {
-                            if (primero)
-                                packet.append(",");
-                            packet.append(dd.getColor()).append(",").append(dd.getName()).append(",");
-                            if (getPlayer(dd.getOwner()) == null)
-                                packet.append("Sans maitre");
-                            else
-                                packet.append(getPlayer(dd.getOwner()).getName());
-                            primero = true;
+        for (Entry<Integer, MountPark> entry : MountPark.entrySet()) {
+            MountPark park = entry.getValue();
+            if (park.getGuild() != null && park.getGuild().getId() == GuildID) {
+                int placedObjects = park.getObject().size();
+                packet.append("|").append(park.getMap()).append(";")
+                        .append(park.getSize()).append(";")
+                        .append(placedObjects).append(",").append(park.getMaxObject());
+
+                if (!park.getListOfRaising().isEmpty()) {
+                    StringBuilder mounts = new StringBuilder();
+                    for (Integer id : park.getListOfRaising()) {
+                        Mount mount = getMountById(id);
+                        if (mount == null) {
+                            continue;
                         }
+                        String ownerName = "Sans maitre";
+                        Player owner = getPlayer(mount.getOwner());
+                        if (owner != null) {
+                            ownerName = owner.getName();
+                        }
+                        if (mounts.length() > 0) {
+                            mounts.append(",");
+                        }
+                        mounts.append(mount.getId()).append(",")
+                                .append(mount.getName()).append(",")
+                                .append(ownerName).append(",")
+                                .append(mount.getSex());
+                    }
+                    if (mounts.length() > 0) {
+                        packet.append(";").append(mounts);
                     }
                 }
             }

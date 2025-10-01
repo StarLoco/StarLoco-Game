@@ -1524,20 +1524,32 @@ public class SocketManager {
     }
 
     public static void GAME_SEND_Rp_PACKET(Player perso, MountPark MP) {
-        StringBuilder packet = new StringBuilder();
-        if (MP == null)
+        if (MP == null) {
             return;
-
-        packet.append("Rp").append(MP.getOwner()).append(";").append(MP.getPrice()).append(";").append(MP.getSize()).append(";").append(MP.getMaxObject()).append(";");
-
-        Guild G = MP.getGuild();
-        //Si une guilde est definie
-        if (G != null) {
-            packet.append(G.getName()).append(";").append(G.getEmblem());
-        } else {
-            packet.append(";");
         }
 
+        Guild guild = MP.getGuild();
+        String guildName = guild != null ? guild.getName() : "";
+        String emblem = guild != null ? guild.getEmblem() : "";
+
+        StringBuilder packet = new StringBuilder("Rp");
+        packet.append(MP.getMap()).append("|");
+        packet.append(MP.getOwner()).append(";")
+                .append(MP.getPrice()).append(";")
+                .append(MP.getSize()).append(";")
+                .append(MP.getMaxObject()).append(";")
+                .append(guildName).append(";")
+                .append(emblem).append(";")
+                .append(MP.getInstanceId());
+
+        send(perso, packet.toString());
+    }
+
+    public static void GAME_SEND_RD_PACKET(Player perso, int ignoredField, int defaultPrice, int instanceId) {
+        StringBuilder packet = new StringBuilder("RD");
+        packet.append(ignoredField).append("|")
+                .append(defaultPrice).append("|")
+                .append(instanceId);
         send(perso, packet.toString());
     }
 

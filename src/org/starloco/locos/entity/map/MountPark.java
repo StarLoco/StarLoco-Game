@@ -24,6 +24,7 @@ public class MountPark {
     private int map;
     private int cell = -1;
     private int price, priceBase;
+    private int instanceId;
     private int placeOfSpawn;
     private int maxObject;
     private int door;
@@ -44,6 +45,7 @@ public class MountPark {
         this.door = door;
         this.maxObject = maxObject;
         this.scriptVal = new SMountPark(this);
+        this.instanceId = map;
 
         if(!cellOfObject.isEmpty()) {
             for(String cases : cellOfObject.split(";")) {
@@ -132,6 +134,14 @@ public class MountPark {
 
     public int getMap() {
         return this.map;
+    }
+
+    public int getInstanceId() {
+        return instanceId;
+    }
+
+    public void setInstanceId(int instanceId) {
+        this.instanceId = instanceId;
     }
 
     public int getCell() {
@@ -239,7 +249,7 @@ public class MountPark {
             return;
         }
 
-        SocketManager.GAME_SEND_R_PACKET(player, "D" + getPrice() + "|" + getPrice());
+        SocketManager.GAME_SEND_RD_PACKET(player, getPrice(), getPrice(), getInstanceId());
     }
 
     public void promptSell(Player player) {
@@ -257,7 +267,7 @@ public class MountPark {
             return;
         }
 
-        SocketManager.GAME_SEND_R_PACKET(player, "D" + getPrice() + "|" + getPrice());
+        SocketManager.GAME_SEND_RD_PACKET(player, getPrice(), getPrice(), getInstanceId());
     }
 
     public void checkBirths(Player player) {
