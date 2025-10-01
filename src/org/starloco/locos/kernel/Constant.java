@@ -241,6 +241,8 @@ public class Constant {
     public static final int STATS_MIMI_NAME = 975; // 3CF
     public static final int STATS_MIMI_ID = 1100; // 44C
     public static final int STATS_MIMIBIOTE_LEGACY = 969; // 3C9
+    public static final int EFFECT_MIMIBIOTE_ORIGINAL_GFX = 970; // 3CA
+    public static final int EFFECT_MIMIBIOTE_DURABILITY = 2149; // 865
     public static final int ID_TEMPLATE_MIMIBIOTE = 4;
     //Effects
     public static final int STATS_ADD_PM2 = 78;

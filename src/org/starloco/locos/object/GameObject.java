@@ -577,7 +577,76 @@ public class GameObject {
             }
             isFirst = false;
         }
+        isFirst = appendMimibioteClientEffects(stats, isFirst);
         return stats.toString();
+    }
+
+    private boolean appendMimibioteClientEffects(StringBuilder stats, boolean isFirst) {
+        Integer skinTemplateId = getMimibioteSkinTemplateId();
+        if (skinTemplateId == null) {
+            return isFirst;
+        }
+
+        String skinHex = Integer.toHexString(skinTemplateId);
+        isFirst = appendEncodedEffect(stats, isFirst,
+                Integer.toHexString(Constant.STATS_MIMIBIOTE_LEGACY) + "#0#0#" + skinHex);
+
+        if (!this.getStats().getEffects().containsKey(Constant.EFFECT_MIMIBIOTE_ORIGINAL_GFX)
+                && this.getTemplate() != null) {
+            String originalHex = Integer.toHexString(this.getTemplate().getId());
+            isFirst = appendEncodedEffect(stats, isFirst,
+                    Integer.toHexString(Constant.EFFECT_MIMIBIOTE_ORIGINAL_GFX) + "#0#0#" + originalHex);
+        }
+
+        if (!this.getStats().getEffects().containsKey(Constant.EFFECT_MIMIBIOTE_DURABILITY)) {
+            int durability = getMimibioteDurability();
+            String durabilityHex = Integer.toHexString(durability);
+            String durabilityJet = "0d0+" + durability;
+            isFirst = appendEncodedEffect(stats, isFirst,
+                    Integer.toHexString(Constant.EFFECT_MIMIBIOTE_DURABILITY) + "#" + durabilityHex + "#0#0#" + durabilityJet);
+        }
+
+        return isFirst;
+    }
+
+    private Integer getMimibioteSkinTemplateId() {
+        String[] parts = getMimibioteIdentifierParts();
+        if (parts == null || parts.length == 0) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(parts[0]);
+        } catch (NumberFormatException ignored) {
+        }
+        return null;
+    }
+
+    private int getMimibioteDurability() {
+        String[] parts = getMimibioteIdentifierParts();
+        if (parts == null || parts.length < 2) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(parts[1]));
+        } catch (NumberFormatException ignored) {
+        }
+        return 0;
+    }
+
+    private boolean appendEncodedEffect(StringBuilder stats, boolean isFirst, String encodedEffect) {
+        if (!isFirst) {
+            stats.append(",");
+        }
+        stats.append(encodedEffect);
+        return false;
+    }
+
+    private String[] getMimibioteIdentifierParts() {
+        String mimicIdentifier = this.getTxtStat().get(Constant.STATS_MIMI_ID);
+        if (mimicIdentifier == null || mimicIdentifier.isEmpty()) {
+            return null;
+        }
+        return mimicIdentifier.split(";");
     }
 
     public String parseStatsStringSansUserObvi() {
