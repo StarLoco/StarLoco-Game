@@ -108,7 +108,12 @@ public class GuildMember {
     }
 
     public boolean canDo(int rightValue) {
-        return this.rights == 1 || haveRights.get(rightValue);
+        if (this.rights == 1) {
+            return true;
+        }
+
+        Boolean hasRight = this.haveRights.get(rightValue);
+        return hasRight != null && hasRight;
     }
 
     public void setAllRights(int rank, byte xp, int right, Player perso) {

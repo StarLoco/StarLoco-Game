@@ -5199,7 +5199,7 @@ public class GameClient {
             return;
         }
 
-        if (!guildMember.canDo(Constant.G_RIGHT)) {
+        if (!guildMember.canDo(Constant.G_EDIT_NOTE)) {
             return;
         }
 
@@ -5221,7 +5221,7 @@ public class GameClient {
             return;
         }
 
-        if (!guildMember.canDo(Constant.G_RIGHT)) {
+        if (!guildMember.canDo(Constant.G_EDIT_INFOS)) {
             return;
         }
 
@@ -5430,7 +5430,7 @@ public class GameClient {
             {
                 if (rank == 1) //Si il met un autre membre "Meneur"
                 {
-                    changer.setAllRights(2, (byte) -1, 29694, this.player); //Met le meneur "Bras droit" avec tthis les droits
+                    changer.setAllRights(2, (byte) -1, Constant.G_ALL_RIGHTS, this.player); //Met le meneur "Bras droit" avec tthis les droits
 
                     //D?fini les droits ? mettre au nouveau meneur
                     rank = 1;
