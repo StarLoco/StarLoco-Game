@@ -175,6 +175,14 @@ public class SPlayer extends DefaultUserdata<Player> {
     }
 
     @SuppressWarnings("unused")
+    private static boolean openBreaking(Player p, ArgumentIterator args) {
+        int maxSlots = args.nextInt();
+        int skillId = args.nextInt();
+
+        return p.openBreaking(maxSlots, skillId);
+    }
+
+    @SuppressWarnings("unused")
     private static Object getCtxVal(Player p, ArgumentIterator args) {
         String key = args.nextString().toString();
         return Optional.ofNullable(p.getExchangeAction()).map(a -> a.getContextValue(key)).orElse(null);

@@ -47,6 +47,7 @@ import org.starloco.locos.job.Job;
 import org.starloco.locos.job.JobAction;
 import org.starloco.locos.job.JobConstant;
 import org.starloco.locos.job.JobStat;
+import org.starloco.locos.job.maging.BreakingObject;
 import org.starloco.locos.kernel.Config;
 import org.starloco.locos.kernel.Constant;
 import org.starloco.locos.kernel.Main;
@@ -3908,6 +3909,21 @@ public class Player implements Scripted<SPlayer>, Actor {
         setExchangeAction(new ExchangeAction<>(ExchangeAction.CRAFTING, skillId));
 
         SocketManager.GAME_SEND_ECK_PACKET(this, 3, ingredientsCount + ";" + skillId);
+    }
+
+    public boolean openBreaking(int maxSlots, int skillId) {
+        if (this.getExchangeAction() != null) {
+            return false;
+        }
+
+        if (this.getFight() != null) {
+            return false;
+        }
+
+        setAway(true);
+        setExchangeAction(new ExchangeAction<>(ExchangeAction.BREAKING_OBJECTS, new BreakingObject()));
+        SocketManager.GAME_SEND_ECK_PACKET(this, 3, maxSlots + ";" + skillId);
+        return true;
     }
 
     public String parseJobData() {

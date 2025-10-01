@@ -171,6 +171,11 @@ function Player:clearExchangeAction(typeID) end
 ---@return void
 function Player:useCraftSkill(skillId, ingredientsCount) end
 
+---@param maxSlots number
+---@param skillId number
+---@return boolean worked
+function Player:openBreaking(maxSlots, skillId) end
+
 ---@param template number
 ---@param quantity number
 ---@return Item

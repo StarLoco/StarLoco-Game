@@ -213,6 +213,30 @@ SKILLS[157] = function(p, _)        p:openZaapi() end
 -- Use garbage bin
 SKILLS[153] = function(p, cellID)   p:openTrunk(cellID) end
 
+local function useMunsterCrusher(p, cellId, skillId)
+    local map = p:map()
+    local state = nil
+
+    if map then
+        state = map:getAnimationState(cellId)
+        if state and state ~= AnimStates.READY then return end
+    end
+
+    if not p:openBreaking(8, skillId) then return end
+
+    if not map or not state then return end
+
+    map:setAnimationState(cellId, AnimStates.IN_USE)
+    World:delayForMs(1000, function()
+        if map:getAnimationState(cellId) == AnimStates.IN_USE then
+            map:setAnimationState(cellId, AnimStates.READYING)
+        end
+    end)
+end
+
+SKILLS[121] = function(p, cellId)   useMunsterCrusher(p, cellId, 121) end
+SKILLS[181] = function(p, cellId)   useMunsterCrusher(p, cellId, 181) end
+
 -- Use Switch
 SKILLS[179] = function(p, cellId)
     local switchHandler = p:map():def().switches[cellId]
