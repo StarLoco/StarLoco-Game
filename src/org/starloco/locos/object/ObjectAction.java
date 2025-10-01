@@ -786,6 +786,15 @@ public class ObjectAction {
                                 totalCredits));
                         break;
 
+                    case 41://Mimibiote
+                        if (player0.getFight() != null) return;
+                        if (object.getTemplate() == null || object.getTemplate().getId() != Constant.ID_TEMPLATE_MIMIBIOTE)
+                            return;
+                        player.send("AEi");
+                        isOk = false;
+                        send = false;
+                        break;
+
                     case 34://Fm cac
                         GameObject gameObject = player.getObjetByPos(Constant.ITEM_POS_ARME);
 
