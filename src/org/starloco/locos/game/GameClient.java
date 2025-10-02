@@ -372,10 +372,6 @@ public class GameClient {
         if (this.player.getFight() != null) {
             return;
         }
-        if (!this.player.hasItemTemplate(Constant.ID_TEMPLATE_MIMIBIOTE, 1, false)) {
-            sendMimibioteMessage("game.gameclient.mimibiote.error.missing");
-            return;
-        }
         String[] parts = extractMimibiotePayload(packet, 2);
         if (parts == null) {
             sendMimibioteMessage("game.gameclient.mimibiote.error.invalid");
@@ -400,10 +396,11 @@ public class GameClient {
             sendMimibioteMessage("game.gameclient.mimibiote.error.ownership");
             return;
         }
-        if (statHolder.getPosition() != Constant.ITEM_POS_NO_EQUIPED || appearanceHolder.getPosition() != Constant.ITEM_POS_NO_EQUIPED) {
+        if (appearanceHolder.getPosition() != Constant.ITEM_POS_NO_EQUIPED) {
             sendMimibioteMessage("game.gameclient.mimibiote.error.equipped");
             return;
         }
+        boolean baseWasEquipped = statHolder.getPosition() != Constant.ITEM_POS_NO_EQUIPED;
         if (!Constant.MimibioteItem(statHolder.getTemplate().getType()) || statHolder.getTemplate().getType() != appearanceHolder.getTemplate().getType()) {
             sendMimibioteMessage("game.gameclient.mimibiote.error.type");
             return;
@@ -436,14 +433,33 @@ public class GameClient {
             sendMimibioteMessage("game.gameclient.mimibiote.error.type");
             return;
         }
+        if (statHolder.getTemplate() != null && statHolder.getTemplate().isCeremonial()) {
+            sendMimibioteMessage("game.gameclient.mimibiote.error.type");
+            return;
+        }
+        boolean appearanceIsCeremonial = appearanceTemplate.isCeremonial();
+        if (!appearanceIsCeremonial && !this.player.hasItemTemplate(Constant.ID_TEMPLATE_MIMIBIOTE, 1, false)) {
+            sendMimibioteMessage("game.gameclient.mimibiote.error.missing");
+            return;
+        }
         itemToModify.addTxtStat(Constant.STATS_MIMI_NAME, appearanceTemplate.getName());
-        itemToModify.addTxtStat(Constant.STATS_MIMI_ID, String.valueOf(appearanceTemplate.getId()));
+        int durability = appearanceHolder.getStats().getEffects().getOrDefault(Constant.EFFECT_MIMIBIOTE_DURABILITY, 0);
+        String mimicIdentifier = String.valueOf(appearanceTemplate.getId());
+        if (durability > 0) {
+            mimicIdentifier = mimicIdentifier + ";" + durability;
+        }
+        itemToModify.addTxtStat(Constant.STATS_MIMI_ID, mimicIdentifier);
         this.player.removeItem(appearanceGuid, 1, true, true);
-        GameObject mimibioteItem = this.player.getItemTemplate(Constant.ID_TEMPLATE_MIMIBIOTE, 1);
-        if (mimibioteItem != null) {
-            this.player.removeItem(mimibioteItem.getGuid(), 1, true, true);
+        if (!appearanceIsCeremonial) {
+            GameObject mimibioteItem = this.player.getItemTemplate(Constant.ID_TEMPLATE_MIMIBIOTE, 1);
+            if (mimibioteItem != null) {
+                this.player.removeItem(mimibioteItem.getGuid(), 1, true, true);
+            }
         }
         SocketManager.GAME_SEND_UPDATE_ITEM(this.player, itemToModify);
+        if (baseWasEquipped && itemToModify.getPosition() != Constant.ITEM_POS_NO_EQUIPED) {
+            SocketManager.GAME_SEND_ON_EQUIP_ITEM(this.player.getCurMap(), this.player);
+        }
         SocketManager.GAME_SEND_ASK(this.player.getGameClient(), this.player);
         SocketManager.GAME_SEND_SPELL_LIST(this.player);
         sendMimibioteMessage("game.gameclient.mimibiote.success");
@@ -474,6 +490,16 @@ public class GameClient {
             sendMimibioteMessage("game.gameclient.mimibiote.error.nomimic");
             return;
         }
+        String mimicIdentifier = item.getTxtStat().get(Constant.STATS_MIMI_ID);
+        Integer skinTemplateId = null;
+        if (mimicIdentifier != null && !mimicIdentifier.isEmpty()) {
+            try {
+                skinTemplateId = Integer.parseInt(mimicIdentifier.split(";")[0]);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        ObjectTemplate skinTemplate = skinTemplateId != null ? World.world.getObjTemplate(skinTemplateId) : null;
+        boolean ceremonialSkin = skinTemplate != null && skinTemplate.isCeremonial();
         item.clearMimibiote();
         SocketManager.GAME_SEND_UPDATE_ITEM(this.player, item);
         if (item.getPosition() != Constant.ITEM_POS_NO_EQUIPED) {
@@ -481,6 +507,17 @@ public class GameClient {
         }
         SocketManager.GAME_SEND_ASK(this.player.getGameClient(), this.player);
         SocketManager.GAME_SEND_SPELL_LIST(this.player);
+        if (ceremonialSkin && skinTemplate != null) {
+            GameObject restored = skinTemplate.createNewItem(1, false);
+            if (restored != null) {
+                if (this.player.addItem(restored, true, true)) {
+                    World.world.addGameObject(restored);
+                } else {
+                    World.world.removeGameObject(restored.getGuid());
+                    DatabaseManager.get(ObjectData.class).delete(restored);
+                }
+            }
+        }
         sendMimibioteMessage("game.gameclient.mimibiote.remove.success");
     }
 
@@ -5944,17 +5981,26 @@ public class GameClient {
     public synchronized void movementObject(String packet) {
         String[] infos = packet.substring(2).split("" + (char) 0x0A)[0].split("\\|");
         try {
-            int quantity = 1, id = Integer.parseInt(infos[0]), position = Integer.parseInt(infos[1]);
-            try {
-                quantity = Integer.parseInt(infos[2]);
-            } catch (Exception ignored) {}
-
+            if (infos.length < 2) {
+                return;
+            }
+            int id = Integer.parseInt(infos[0]);
             GameObject object = this.player.getItems().get(id);
             if (object == null || player.getExchangeAction() != null)
                 return;
-            if (this.player.getFight() != null)
-                if (this.player.getFight().getState() > Constant.FIGHT_STATE_ACTIVE)
-                    return;
+            if (this.player.getFight() != null && this.player.getFight().getState() > Constant.FIGHT_STATE_ACTIVE)
+                return;
+            int rawPosition = Integer.parseInt(infos[1]);
+            if (tryHandleCeremonialFusion(object, rawPosition)) {
+                return;
+            }
+            int quantity = 1;
+            if (infos.length > 2) {
+                try {
+                    quantity = Integer.parseInt(infos[2]);
+                } catch (Exception ignored) {}
+            }
+            int position = rawPosition;
 
             /* Pet subscribe **/
             if (position == Constant.ITEM_POS_FAMILIER && !this.player.isSubscribe()) {
@@ -6388,6 +6434,34 @@ public class GameClient {
             e.printStackTrace();
             SocketManager.GAME_SEND_DELETE_OBJECT_FAILED_PACKET(this);
         }
+    }
+
+    private boolean tryHandleCeremonialFusion(GameObject appearanceItem, int potentialTarget) {
+        if (appearanceItem == null) {
+            return false;
+        }
+        ObjectTemplate template = appearanceItem.getTemplate();
+        if (template == null || !template.isCeremonial()) {
+            return false;
+        }
+        GameObject targetItem = null;
+        if (this.player.hasItemGuid(potentialTarget)) {
+            targetItem = this.player.getItems().get(potentialTarget);
+        }
+        if (targetItem == null) {
+            targetItem = this.player.getObjetByPos(potentialTarget);
+        }
+        if (targetItem == null || targetItem.getTemplate() == null) {
+            return false;
+        }
+        if (targetItem.getGuid() == appearanceItem.getGuid()) {
+            return false;
+        }
+        if (targetItem.getTemplate().getType() != template.getType()) {
+            return false;
+        }
+        applyMimibiote("AEi1|" + targetItem.getGuid() + "|" + appearanceItem.getGuid());
+        return true;
     }
 
 

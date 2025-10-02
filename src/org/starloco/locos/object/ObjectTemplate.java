@@ -32,6 +32,7 @@ public class ObjectTemplate {
     private long sold;
     private int avgPrice;
     private int points, newPrice;
+    private boolean ceremonial;
     private ArrayList<ObjectAction> onUseActions;
 
     public String toString() {
@@ -60,6 +61,7 @@ public class ObjectTemplate {
         this.avgPrice = avgPrice;
         this.points = points;
         this.newPrice = newPrice;
+        this.ceremonial = CeremonialSkinManager.isCeremonial(id);
         if(armesInfos.isEmpty()) return;
         try {
             String[] infos = armesInfos.split(";");
@@ -94,6 +96,7 @@ public class ObjectTemplate {
         this.avgPrice = avgPrice;
         this.points = points;
         this.newPrice = newPrice;
+        this.ceremonial = CeremonialSkinManager.isCeremonial(this.id);
         try {
             String[] infos = armesInfos.split(";");
             PACost = Integer.parseInt(infos[0]);
@@ -158,6 +161,14 @@ public class ObjectTemplate {
 
     public void setPrice(int price) {
         this.price = price;
+    }
+
+    public boolean isCeremonial() {
+        return ceremonial;
+    }
+
+    public void setCeremonial(boolean ceremonial) {
+        this.ceremonial = ceremonial;
     }
 
     public int getPanoId() {
