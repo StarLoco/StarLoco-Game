@@ -222,7 +222,7 @@ local function useMunsterCrusher(p, cellId, skillId)
         if state and state ~= AnimStates.READY then return end
     end
 
-    if not p:openBreaking(8, skillId) then return end
+    if not p:openBreaking(100, skillId) then return end
 
     if not map or not state then return end
 
