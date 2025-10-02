@@ -9,10 +9,11 @@ local cerealSG = {
 
 
 RegisterAnimation(7511, AnimStates.READY, cerealSG)
-RegisterAnimation(7514, AnimStates.READY, cerealSG)
+RegisterAnimation(7512, AnimStates.READY, cerealSG)
 RegisterAnimation(7513, AnimStates.READY, cerealSG)
+RegisterAnimation(7514, AnimStates.READY, cerealSG)
 RegisterAnimation(7515, AnimStates.READY, cerealSG)
-RegisterAnimation(7518, AnimStates.READY, cerealSG)
 RegisterAnimation(7516, AnimStates.READY, cerealSG)
 RegisterAnimation(7517, AnimStates.READY, cerealSG)
+RegisterAnimation(7518, AnimStates.READY, cerealSG)
 RegisterAnimation(7550, AnimStates.READY, cerealSG)

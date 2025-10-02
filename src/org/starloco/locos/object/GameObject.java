@@ -533,13 +533,14 @@ public class GameObject {
         for (Entry<Integer, Integer> entry : Stats.getEffects().entrySet()) {
 
             int statID = entry.getKey();
+            int clientStatId = org.starloco.locos.client.other.Stats.getClientStatId(statID);
             if ((getTemplate().getPanoId() >= 81 && getTemplate().getPanoId() <= 92)
                     || (getTemplate().getPanoId() >= 201 && getTemplate().getPanoId() <= 212)) {
                 String[] modificable = template.getStrTemplate().split(",");
                 int cantMod = modificable.length;
                 for (int j = 0; j < cantMod; j++) {
                     String[] mod = modificable[j].split("#");
-                    if (Integer.parseInt(mod[0], 16) == statID) {
+                    if (Integer.parseInt(mod[0], 16) == clientStatId) {
                         String jet = "0d0+" + Integer.parseInt(mod[1], 16);
                         if (!isFirst)
                             stats.append(",");
@@ -553,26 +554,26 @@ public class GameObject {
             if (!isFirst)
                 stats.append(",");
             if(statID == 615) {
-                stats.append(Integer.toHexString(statID)).append("###").append(Integer.toHexString(entry.getValue()));
+                stats.append(Integer.toHexString(clientStatId)).append("###").append(Integer.toHexString(entry.getValue()));
             } else
             if ((statID == 970) || (statID == 971) || (statID == 972)
                     || (statID == 973) || (statID == 974)) {
                 int jet = entry.getValue();
                 if ((statID == 974) || (statID == 972) || (statID == 970))
-                    stats.append(Integer.toHexString(statID)).append("#0#0#").append(Integer.toHexString(jet));
+                    stats.append(Integer.toHexString(clientStatId)).append("#0#0#").append(Integer.toHexString(jet));
                 else
-                    stats.append(Integer.toHexString(statID)).append("#0#0#").append(jet);
+                    stats.append(Integer.toHexString(clientStatId)).append("#0#0#").append(jet);
                 if (statID == 973)
                     setObvijevanPos(jet);
                 if (statID == 972)
                     setObvijevanLook(jet);
             } else if (statID == Constant.STATS_TURN) {
                 String jet = "0d0+" + entry.getValue();
-                stats.append(Integer.toHexString(statID)).append("#");
+                stats.append(Integer.toHexString(clientStatId)).append("#");
                 stats.append("0#0#").append(Integer.toHexString(entry.getValue())).append("#").append(jet);
             } else {
                 String jet = "0d0+" + entry.getValue();
-                stats.append(Integer.toHexString(statID)).append("#");
+                stats.append(Integer.toHexString(clientStatId)).append("#");
                 stats.append(Integer.toHexString(entry.getValue())).append("###").append(jet);
             }
             isFirst = false;
@@ -757,11 +758,12 @@ public class GameObject {
             if (!isFirst)
                 stats.append(",");
 
+            int clientStatId = org.starloco.locos.client.other.Stats.getClientStatId(entry.getKey());
             if(entry.getKey() == 615) {
-                stats.append(Integer.toHexString(entry.getKey())).append("#0#0#").append(Integer.toHexString(entry.getValue()));
+                stats.append(Integer.toHexString(clientStatId)).append("#0#0#").append(Integer.toHexString(entry.getValue()));
             } else {
                 String jet = "0d0+" + entry.getValue();
-                stats.append(Integer.toHexString(entry.getKey())).append("#").append(Integer.toHexString(entry.getValue()));
+                stats.append(Integer.toHexString(clientStatId)).append("#").append(Integer.toHexString(entry.getValue()));
                 stats.append("#0#0#").append(jet);
             }
             isFirst = false;

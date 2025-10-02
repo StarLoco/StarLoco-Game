@@ -13,6 +13,13 @@ public class Stats {
 
     private Map<Integer, Integer> effects = new HashMap<>();
 
+    public static int getClientStatId(int id) {
+        if (id == Constant.STATS_ADD_DOMA) {
+            return 112;
+        }
+        return id;
+    }
+
     public Stats(Map<Integer, Integer> stats) {
         this.effects = stats;
     }
@@ -121,7 +128,8 @@ public class Stats {
         for (Entry<Integer, Integer> entry : this.effects.entrySet()) {
             if (str.length() > 0)
                 str.append(",");
-            str.append(Integer.toHexString(entry.getKey())).append("#").append(Integer.toHexString(entry.getValue())).append("#0#0");
+            int clientStatId = getClientStatId(entry.getKey());
+            str.append(Integer.toHexString(clientStatId)).append("#").append(Integer.toHexString(entry.getValue())).append("#0#0");
         }
         return str.toString();
     }
