@@ -82,6 +82,8 @@ import org.starloco.locos.util.generator.NameGenerator;
 
 public class GameClient {
 
+    private static final int BREAKING_OBJECT_MAX_SLOTS = 100;
+
     private final IoSession session;
     private Account account;
     private Player player;
@@ -2149,7 +2151,7 @@ public class GameClient {
                                     }
                                 }
 
-                                if (!alreadyPresent && breakingObject.getObjects().size() >= 8)
+                                if (!alreadyPresent && breakingObject.getObjects().size() >= BREAKING_OBJECT_MAX_SLOTS)
                                     continue;
 
                                 int quantity = breakingObject.addObject(id, qua);
