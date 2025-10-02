@@ -12,7 +12,6 @@ import org.starloco.locos.database.DatabaseManager;
 import org.starloco.locos.database.data.game.PrismData;
 import org.starloco.locos.database.data.game.SubAreaData;
 import org.starloco.locos.database.data.login.GuildData;
-import org.starloco.locos.database.data.login.PlayerData;
 import org.starloco.locos.dynamic.Noel;
 import org.starloco.locos.entity.Prism;
 import org.starloco.locos.entity.mount.Mount;
@@ -378,19 +377,43 @@ public class ObjectAction {
                         break;
 
                     case 11://Chang� de Sexe.
-                        if (player0.getFight() != null) return;
+                        if (player0.getFight() != null || player == null) {
+                            return;
+                        }
+
                         if (player.getSexe() == 0)
                             player.setSexe(1);
                         else
                             player.setSexe(0);
 
-                        SocketManager.GAME_SEND_ALTER_GM_PACKET(player.getCurMap(), player);
-                        ((PlayerData) DatabaseManager.get(PlayerData.class)).updateInfos(player);
+                        if (player.getCurMap() != null) {
+                            SocketManager.GAME_SEND_ALTER_GM_PACKET(player.getCurMap(), player);
+                            SocketManager.GAME_SEND_ERASE_ON_MAP_TO_MAP(player.getCurMap(), player.getId());
+                            SocketManager.GAME_SEND_ADD_PLAYER_TO_MAP(player.getCurMap(), player);
+                        }
+
+                        SocketManager.GAME_SEND_STATS_PACKET(player);
+                        player.sendMessage("Votre personnage a changé de sexe. / Your character's sex has been updated.");
+                        sureIsOk = true;
                         break;
 
                     case 12://Chang� de nom.
                         if (player0.getFight() != null) return;
                         player.setChangeName(true);
+                        isOk = false;
+                        send = false;
+                        break;
+
+                    case 901://Potion de changement de nom
+                        if (player0.getFight() != null) return;
+                        player.setChangeName(true);
+                        isOk = false;
+                        send = false;
+                        break;
+
+                    case 902://Potion de changement de couleurs
+                        if (player0.getFight() != null) return;
+                        player.setChangingColors(true);
                         isOk = false;
                         send = false;
                         break;

@@ -288,6 +288,7 @@ public class Player implements Scripted<SPlayer>, Actor {
     private int groupId;
     private boolean isInvisible = false;
     private boolean changeName;
+    private boolean changingColors;
     public boolean afterFight = false;
 
     private String Savecolors;
@@ -661,6 +662,7 @@ public class Player implements Scripted<SPlayer>, Actor {
     public void setSexe(int sexe) {
         this.sexe = sexe;
         this.setGfxId(10 * this.getClasse() + this.sexe);
+        DatabaseManager.get(PlayerData.class).updateInfos(this);
     }
 
     public int getClasse() {
@@ -1204,11 +1206,24 @@ public class Player implements Scripted<SPlayer>, Actor {
 
     public void setChangeName(boolean changeName) {
         this.changeName = changeName;
-        if (changeName) this.send("AlEr");
+        if (changeName) {
+            this.send("AEn");
+        }
     }
 
     public boolean isChangeName() {
         return changeName;
+    }
+
+    public void setChangingColors(boolean changingColors) {
+        this.changingColors = changingColors;
+        if (changingColors) {
+            this.send("AEc");
+        }
+    }
+
+    public boolean isChangingColors() {
+        return changingColors;
     }
 
     public boolean isBotControlled() {

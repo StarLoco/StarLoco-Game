@@ -287,7 +287,21 @@ public class GameClient {
                 SocketManager.send(this, "APK" + name);
                 break;
             case 'E':
-                mimibiote(packet);
+                if (packet.length() >= 3) {
+                    switch (packet.charAt(2)) {
+                        case 'n':
+                            changeName(packet);
+                            break;
+                        case 'c':
+                            changeColors(packet);
+                            break;
+                        default:
+                            mimibiote(packet);
+                            break;
+                    }
+                } else {
+                    mimibiote(packet);
+                }
                 break;
         }
     }
@@ -7299,13 +7313,33 @@ public class GameClient {
     }
     
     public void changeName(String packet) {
-        if(!this.player.hasItemTemplate(10860, 1, false)) {
+        if (this.player == null || !this.player.isChangeName()) {
+            return;
+        }
+
+        if (packet == null) {
+            return;
+        }
+
+        String name = packet;
+        if (packet.startsWith("AEn")) {
+            name = packet.substring(3);
+        }
+
+        name = name.trim();
+
+        if (!this.player.hasItemTemplate(10860, 1, false)) {
+            this.player.setChangeName(false);
             this.player.send("AlEr");
             this.player.sendMessage(this.player.getLang().trans("game.gameclient.changename.none.potion"));
             return;
         }
 
-        final String name = packet;
+        if (name.isEmpty()) {
+            this.player.send("AlEs");
+            return;
+        }
+
         boolean isValid = true;
 
         if (name.length() > 20 || name.length() < 3 || name.contains("modo") || name.contains("admin") || name.contains("putain") || name.contains("administrateur") || name.contains("puta"))
@@ -7346,7 +7380,63 @@ public class GameClient {
         this.player.setName(name);
         this.player.send("AlEr");
         this.player.removeItemByTemplateId(10860, 1, false);
-        SocketManager.GAME_SEND_ALTER_GM_PACKET(this.player.getCurMap(), this.player);
+        if (this.player.getCurMap() != null) {
+            SocketManager.GAME_SEND_ALTER_GM_PACKET(this.player.getCurMap(), this.player);
+        }
+        SocketManager.GAME_SEND_STATS_PACKET(this.player);
+        this.player.sendMessage("Votre nom a été mis à jour. / Your character name has been updated.");
+    }
+
+    private void changeColors(String packet) {
+        if (this.player == null || packet.length() < 3 || packet.charAt(2) != 'c') {
+            return;
+        }
+
+        if (!this.player.isChangingColors()) {
+            return;
+        }
+
+        if (!this.player.hasItemTemplate(10861, 1, false)) {
+            this.player.setChangingColors(false);
+            this.player.sendMessage("Vous devez posséder une potion de changement de couleurs. / You must have a color change potion.");
+            return;
+        }
+
+        String payload = packet.length() > 3 ? packet.substring(3) : "";
+        if (payload.isEmpty()) {
+            this.player.setChangingColors(false);
+            return;
+        }
+        if (payload.startsWith("|")) {
+            payload = payload.substring(1);
+        }
+
+        String[] infos = payload.split("\\|");
+        if (infos.length < 3) {
+            this.player.sendMessage("Couleurs invalides. / Invalid colors.");
+            return;
+        }
+
+        int color1;
+        int color2;
+        int color3;
+        try {
+            color1 = Integer.parseInt(infos[0]);
+            color2 = Integer.parseInt(infos[1]);
+            color3 = Integer.parseInt(infos[2]);
+        } catch (NumberFormatException e) {
+            this.player.sendMessage("Couleurs invalides. / Invalid colors.");
+            return;
+        }
+
+        this.player.setColors(color1, color2, color3);
+        if (this.player.getCurMap() != null) {
+            SocketManager.GAME_SEND_ERASE_ON_MAP_TO_MAP(this.player.getCurMap(), this.player.getId());
+            SocketManager.GAME_SEND_ADD_PLAYER_TO_MAP(this.player.getCurMap(), this.player);
+        }
+        this.player.removeItemByTemplateId(10861, 1, true);
+        this.player.setChangingColors(false);
+        this.player.sendMessage("Vos couleurs ont été mises à jour. / Your colors have been updated.");
     }
 
     public void send(String packet) {
