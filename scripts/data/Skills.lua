@@ -161,8 +161,8 @@ end
 function registerGatherJobSkills(jobID, toolInfo, skills)
     for _, sk in pairs(skills) do
         local durationForPlayer = function(p)
-            local lvlDiff = p:jobLevel(jobID) - sk.minLvl
-            return GATHER_SKILL_BASE_DURATION - 100 * lvlDiff
+            local jobLvl = p:jobLevel(jobID)
+            return math.floor(GATHER_SKILL_BASE_DURATION / (1 + jobLvl * 0.01))
         end
 
         ---@param p Player

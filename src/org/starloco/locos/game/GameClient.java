@@ -76,7 +76,6 @@ import org.starloco.locos.kernel.Main;
 import org.starloco.locos.lang.LangEnum;
 import org.starloco.locos.object.GameObject;
 import org.starloco.locos.object.ObjectTemplate;
-import org.starloco.locos.object.entity.Fragment;
 import org.starloco.locos.object.entity.SoulStone;
 import org.starloco.locos.util.TimerWaiter;
 import org.starloco.locos.util.generator.NameGenerator;
@@ -1834,17 +1833,19 @@ public class GameClient {
                 ((Exchange) value).apply();
 
         if (exchangeAction.getType() == ExchangeAction.BREAKING_OBJECTS && value instanceof BreakingObject) {
-            if (((BreakingObject) value).getObjects().isEmpty())
+            BreakingObject breakingObject = (BreakingObject) value;
+
+            if (breakingObject.getObjects().isEmpty())
                 return;
 
-            Fragment fragment = new Fragment("");
+            Map<Integer, Integer> runeCounts = new LinkedHashMap<>();
 
-            for (Couple<Integer, Integer> couple : ((BreakingObject) value).getObjects()) {
+            for (Couple<Integer, Integer> couple : breakingObject.getObjects()) {
                 GameObject object = this.player.getItems().get(couple.first);
 
                 if (object == null || couple.second < 1 || object.getQuantity() < couple.second) {
                     this.player.send("Ea3");
-                    break;
+                    return;
                 }
 
                 for (int k = couple.second; k > 0; k--) {
@@ -1862,7 +1863,7 @@ public class GameClient {
                                     if (chance > 66) chance = 66;
                                     else if (chance <= 0) chance = 1;
                                     if (Formulas.getRandomValue(1, 100) <= chance)
-                                        fragment.addRune(rune.getId());
+                                        runeCounts.merge((int) rune.getId(), 1, Integer::sum);
                                 } else {
                                     double val = rune.getBonus();
                                     if (rune.getId() == 7451 || rune.getId() == 10662) val *= 3.0;
@@ -1878,9 +1879,9 @@ public class GameClient {
                                         int j = 0;
                                         if (i > tauxMax) j = tauxMax;
                                         else j = i;
-                                        if (j == tauxMax) fragment.addRune(rune.getId());
+                                        if (j == tauxMax) runeCounts.merge((int) rune.getId(), 1, Integer::sum);
                                         else if (Formulas.getRandomValue(1, 100) < (100 * (tauxMax - j) / (tauxMax - tauxMin)))
-                                            fragment.addRune(rune.getId());
+                                            runeCounts.merge((int) rune.getId(), 1, Integer::sum);
                                     }
                                 }
                             }
@@ -1888,23 +1889,84 @@ public class GameClient {
                     }
                 }
 
-                if (couple.second == object.getQuantity()) {
+                int quantityToRemove = couple.second;
+                if (quantityToRemove >= object.getQuantity()) {
                     this.player.deleteItem(object.getGuid());
                     World.world.removeGameObject(object.getGuid());
                     SocketManager.SEND_OR_DELETE_ITEM(this, object.getGuid());
                 } else {
-                    object.setQuantity(object.getQuantity() - couple.second);
+                    object.setQuantity(object.getQuantity() - quantityToRemove);
                     SocketManager.GAME_SEND_OBJECT_QUANTITY_PACKET(this.player, object);
                 }
             }
 
-            World.world.addGameObject(fragment);
-            this.player.addItem(fragment, true);
-            SocketManager.GAME_SEND_Ec_PACKET(this.player, "K;8378");
             SocketManager.GAME_SEND_Ow_PACKET(this.player);
-            SocketManager.GAME_SEND_IO_PACKET_TO_MAP(this.player.getCurMap(), this.player.getId(), "+8378");
+
+            if (runeCounts.isEmpty()) {
+                SocketManager.GAME_SEND_Ec_PACKET(this.player, "I");
+                SocketManager.GAME_SEND_EXCHANGE_OK(this, true, this.player.getId());
+                this.player.startActionOnCell(this.player.getGameAction());
+                breakingObject.getObjects().clear();
+                return;
+            }
+
+            List<Couple<GameObject, Integer>> runeResults = new ArrayList<>();
+
+            for (Map.Entry<Integer, Integer> entry : runeCounts.entrySet()) {
+                ObjectTemplate template = World.world.getObjTemplate(entry.getKey());
+                if (template == null)
+                    continue;
+
+                int quantity = entry.getValue();
+                this.player.addItem(template, quantity, false, true);
+
+                GameObject runeItem = null;
+                for (GameObject gameObject : this.player.getItems().values()) {
+                    if (gameObject.getTemplate().getId() == template.getId() && gameObject.getPosition() == Constant.ITEM_POS_NO_EQUIPED) {
+                        runeItem = gameObject;
+                        break;
+                    }
+                }
+
+                if (runeItem != null)
+                    runeResults.add(new Couple<>(runeItem, quantity));
+            }
+
+            Integer firstTemplate = null;
+            StringBuilder summary = new StringBuilder();
+            for (Map.Entry<Integer, Integer> entry : runeCounts.entrySet()) {
+                if (firstTemplate == null)
+                    firstTemplate = entry.getKey();
+                if (summary.length() > 0)
+                    summary.append(',');
+                summary.append(entry.getKey()).append('~').append(entry.getValue());
+            }
+
+            if (firstTemplate != null) {
+                StringBuilder ecPayload = new StringBuilder();
+                ecPayload.append(';').append(firstTemplate);
+                ecPayload.append(";T").append(this.player.getName());
+                if (summary.length() > 0)
+                    ecPayload.append(';').append(summary);
+                SocketManager.GAME_SEND_Ec_PACKET(this.player, ecPayload.toString());
+            }
+
+            if (!runeResults.isEmpty()) {
+                StringBuilder emPayload = new StringBuilder();
+                for (Couple<GameObject, Integer> result : runeResults) {
+                    GameObject runeObject = result.first;
+                    int producedQuantity = result.second;
+                    emPayload.append("O+").append(runeObject.getGuid()).append("|")
+                            .append(producedQuantity).append("|")
+                            .append(runeObject.getTemplate().getId()).append("|")
+                            .append(runeObject.encodeStats().replace(";", "#"));
+                }
+                SocketManager.GAME_SEND_Em_PACKET(this.player, emPayload.toString());
+            }
+
+            SocketManager.GAME_SEND_EXCHANGE_OK(this, true, this.player.getId());
             this.player.startActionOnCell(this.player.getGameAction());
-            ((BreakingObject) value).getObjects().clear();
+            breakingObject.getObjects().clear();
         }
     }
 
@@ -2042,33 +2104,54 @@ public class GameClient {
 
                 if (packet.charAt(2) == 'O') {
                     if (packet.charAt(3) == '+') {
-                        if (breakingObject.getObjects().size() >= 8)
+                        String data = packet.substring(4);
+                        if (data.isEmpty())
                             return;
 
-                        String[] infos = packet.substring(4).split("\\|");
+                        String[] segments = data.split("\\+");
 
-                        try {
-                            int id = Integer.parseInt(infos[0]), qua = Integer.parseInt(infos[1]);
+                        for (String segment : segments) {
+                            if (segment.isEmpty())
+                                continue;
 
-                            if (!this.player.hasItemGuid(id))
-                                return;
+                            String[] infos = segment.split("\\|");
 
-                            GameObject object = this.player.getItems().get(id);
+                            if (infos.length < 2)
+                                continue;
 
-                            if (object == null || object.isAttach())
-                                return;
-                            if (qua < 1)
-                                return;
-                            if (qua > object.getQuantity())
-                                qua = object.getQuantity();
+                            try {
+                                int id = Integer.parseInt(infos[0]);
+                                int qua = Integer.parseInt(infos[1]);
 
-                            int type = object.getTemplate().getType();
+                                if (!this.player.hasItemGuid(id))
+                                    continue;
 
-                            SocketManager.SEND_EMK_MOVE_ITEM(this, 'O', "+", id + "|" + breakingObject.addObject(id, qua));
-                        } catch (NumberFormatException e) {
-                            World.world.logger.error("Error Echange CC '" + packet + "' => " + e.getMessage());
-                            e.printStackTrace();
-                            return;
+                                GameObject object = this.player.getItems().get(id);
+
+                                if (object == null || object.isAttach())
+                                    continue;
+                                if (qua < 1)
+                                    continue;
+                                if (qua > object.getQuantity())
+                                    qua = object.getQuantity();
+
+                                boolean alreadyPresent = false;
+                                for (Couple<Integer, Integer> staged : breakingObject.getObjects()) {
+                                    if (staged.first == id) {
+                                        alreadyPresent = true;
+                                        break;
+                                    }
+                                }
+
+                                if (!alreadyPresent && breakingObject.getObjects().size() >= 8)
+                                    continue;
+
+                                int quantity = breakingObject.addObject(id, qua);
+                                SocketManager.SEND_EMK_MOVE_ITEM(this, 'O', "+", id + "|" + quantity);
+                            } catch (NumberFormatException e) {
+                                World.world.logger.error("Error Echange CC '" + packet + "' => " + e.getMessage());
+                                e.printStackTrace();
+                            }
                         }
                     } else if (packet.charAt(3) == '-') {
                         String[] infos = packet.substring(4).split("\\|");
