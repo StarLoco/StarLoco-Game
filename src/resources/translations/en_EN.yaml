@@ -183,6 +183,7 @@ game.gameclient.mimibiote.success: "The Mimibiote has been applied."
 game.gameclient.mimibiote.remove.success: "The Mimibiote has been removed."
 game.gameclient.offlineexchange.negative: "Merchant mode error, the sum is negative."
 game.gameclient.sellmountpark.mountparkfull: "Unable to sell a full enclo."
+game.keychain.reset: "Your dungeon keychain has been reset."
 game.game.world.housemanager.sell: "A house owned by you was sold #1 kamas."
 
 game.auction.auctionmanager.isvalid: "Can not perform this action, you are busy."

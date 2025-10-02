@@ -5,6 +5,8 @@ import org.classdump.luna.impl.ImmutableTable;
 import org.classdump.luna.lib.ArgumentIterator;
 import org.starloco.locos.client.Player;
 import org.starloco.locos.common.SocketManager;
+import org.starloco.locos.database.DatabaseManager;
+import org.starloco.locos.database.data.login.ObjectData;
 import org.starloco.locos.object.GameObject;
 import org.starloco.locos.script.types.MetaTables;
 
@@ -76,8 +78,13 @@ public class SItem  extends DefaultUserdata<GameObject> {
             // New stats are the same as before, we failed to remove the key
             return false;
         }
-        item.getTxtStat().put(stat, newStats);
+        if(newStats.isEmpty()) {
+            item.getTxtStat().remove(stat);
+        } else {
+            item.getTxtStat().put(stat, newStats);
+        }
 
+        DatabaseManager.get(ObjectData.class).update(item);
         SocketManager.GAME_SEND_UPDATE_ITEM(player, item);
         return true;
     }

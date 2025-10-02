@@ -4,6 +4,8 @@
 ---@field keychainResponseID number
 ---@field keyResponseID number
 ---@field tpDest number[] mapID,cellID
+DUNGEONS = {}
+
 Dungeon = {}
 Dungeon.__index = Dungeon
 
@@ -23,6 +25,8 @@ setmetatable(Dungeon, {
         self.keychainResponseID = keychainResponseID
         self.keyResponseID = keyResponseID
         self.tpDest = tpDest
+
+        table.insert(DUNGEONS, self)
 
         return self
     end,

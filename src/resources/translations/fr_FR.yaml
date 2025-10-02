@@ -183,6 +183,7 @@ game.gameclient.mimibiote.success: "Le Mimibiote a été appliqué."
 game.gameclient.mimibiote.remove.success: "Le Mimibiote a été retiré."
 game.gameclient.offlineexchange.negative: "Erreur de mode marchand, la somme est négative."
 game.gameclient.sellmountpark.mountparkfull: "Impossible de vendre un enclo plein."
+game.keychain.reset: "Votre trousseau de clefs a été réinitialisé."
 game.game.world.housemanager.sell: "Une maison vous appartenant a été vendue #1 kamas."
 
 game.auction.auctionmanager.isvalid: "Impossible d'effectuer cette action, vous êtes occupé."

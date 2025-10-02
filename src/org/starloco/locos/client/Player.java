@@ -43,6 +43,7 @@ import org.starloco.locos.game.action.type.ScenarioActionData;
 import org.starloco.locos.game.world.World;
 import org.starloco.locos.game.world.TilemanDefaults;
 import org.starloco.locos.guild.GuildMember;
+import org.starloco.locos.dungeons.KeychainManager;
 import org.starloco.locos.job.Job;
 import org.starloco.locos.job.JobAction;
 import org.starloco.locos.job.JobConstant;
@@ -1978,6 +1979,10 @@ public class Player implements Scripted<SPlayer>, Actor {
         //Actualisation dans la DB
         DatabaseManager.get(AccountData.class).updateLastConnection(getAccount());
         SocketManager.GAME_SEND_MESSAGE(this, Config.startMessage.isEmpty() ? this.getLang().trans("client.player.onjoingame.startmessage") : Config.startMessage);
+        GameObject keychain = getItemTemplate(10207, 1);
+        if (keychain != null) {
+            KeychainManager.refreshKeychain(this, keychain);
+        }
         for (GameObject object : this.objects.values()) {
             if (object.getTemplate().getType() == Constant.ITEM_TYPE_FAMILIER) {
                 PetEntry p = World.world.getPetsEntry(object.getGuid());

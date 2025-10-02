@@ -186,6 +186,10 @@ public class ScriptVM {
         return runCustomized(code, overrides);
     }
 
+    public Table getEnv() {
+        return env;
+    }
+
 
     public static Object recursiveGet(Table t, Object key) {
         if (t == null) return null;

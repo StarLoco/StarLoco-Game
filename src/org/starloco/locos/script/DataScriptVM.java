@@ -16,6 +16,7 @@ import org.starloco.locos.area.map.ScriptMapData;
 import org.starloco.locos.command.administration.Command;
 import org.starloco.locos.command.administration.Group;
 import org.starloco.locos.database.data.game.ExperienceTables;
+import org.starloco.locos.dungeons.DungeonRegistry;
 import org.starloco.locos.entity.map.InteractiveObjectTemplate;
 import org.starloco.locos.entity.npc.NpcTemplate;
 import org.starloco.locos.game.world.World;
@@ -46,6 +47,7 @@ public final class DataScriptVM extends ScriptVM {
     public void safeLoadData() {
         try {
             this.loadData();
+            DungeonRegistry.getInstance().reloadFromScripts();
         } catch (Exception e) {
             ScriptVM.logger.error("Failed to load static data", e);
         }
@@ -69,6 +71,7 @@ public final class DataScriptVM extends ScriptVM {
         Instant start = Instant.now();
         instance = new DataScriptVM();
         instance.loadData();
+        DungeonRegistry.getInstance().reloadFromScripts();
         Duration loadDuration = Duration.between(start, Instant.now());
         logger.info("Scripts loaded in {} ms", loadDuration.toMillis());
     }

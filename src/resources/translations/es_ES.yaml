@@ -182,6 +182,7 @@ game.gameclient.mimibiote.success: "El Mimibiote se ha aplicado."
 game.gameclient.mimibiote.remove.success: "El Mimibiote se ha retirado."
 game.gameclient.offlineexchange.negative: "Error en el modo Mercante, la suma es negativa."
 game.gameclient.sellmountpark.mountparkfull: "No se puede vender un enclo completo."
+game.keychain.reset: "Tu llavero de mazmorras ha sido reiniciado."
 game.game.world.housemanager.sell: "Una casa de tu propiedad se vendió #1 kamas."
 
 game.auction.auctionmanager.isvalid: "No se puede realizar esta acción, estás ocupado."
