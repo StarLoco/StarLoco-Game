@@ -183,6 +183,8 @@ function registerGatherJobSkills(jobID, toolInfo, skills)
 
             gatherSkillAddItem(p, itemID, quantity)
             if xp >0 then p:addJobXP(jobID, xp) end
+
+            p:trySpawnResourceProtector(jobID, sk.itemID)
         end
 
 

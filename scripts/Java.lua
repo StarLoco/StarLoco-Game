@@ -284,6 +284,11 @@ function Player:tryUnlearnJob(job) end
 ---@return boolean worked
 function Player:addJobXP(job, xp) end
 
+---@param job number
+---@param resourceItemID number
+---@return boolean worked
+function Player:trySpawnResourceProtector(job, resourceItemID) end
+
 ---@param spell number
 ---@return number -- 0 if not known
 function Player:spellLevel(spell) end

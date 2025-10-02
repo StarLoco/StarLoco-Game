@@ -8,6 +8,7 @@ import org.classdump.luna.lib.ArgumentIterator;
 import org.classdump.luna.runtime.LuaFunction;
 import org.starloco.locos.area.map.GameMap;
 import org.starloco.locos.client.Player;
+import org.starloco.locos.common.Formulas;
 import org.starloco.locos.common.SocketManager;
 import org.starloco.locos.entity.map.House;
 import org.starloco.locos.entity.map.MountPark;
@@ -18,6 +19,7 @@ import org.starloco.locos.game.action.ExchangeAction;
 import org.starloco.locos.game.action.type.NpcDialogActionData;
 import org.starloco.locos.game.world.World;
 import org.starloco.locos.job.Job;
+import org.starloco.locos.job.JobConstant;
 import org.starloco.locos.job.JobStat;
 import org.starloco.locos.kernel.Constant;
 import org.starloco.locos.kernel.Config;
@@ -710,6 +712,54 @@ public class SPlayer extends DefaultUserdata<Player> {
 
         SocketManager.GAME_SEND_JX_PACKET(p, Collections.singletonList(js));
         return true;
+    }
+
+    @SuppressWarnings("unused")
+    private static boolean trySpawnResourceProtector(Player p, ArgumentIterator args) {
+        int jobID = args.nextInt();
+        int resourceItemId = args.nextInt();
+
+        JobStat js = p.getMetierByID(jobID);
+        if (js == null) return false;
+        if (p.getFight() != null) return false;
+        if (p.getCurMap() == null || p.getCurCell() == null) return false;
+
+        int jobLevel = js.get_lvl();
+        if (jobLevel < 20) return false;
+
+        int protectorId = findProtectorForResource(resourceItemId);
+        if (protectorId == -1) return false;
+
+        int chance = computeProtectorChance(jobLevel);
+        if (chance <= 0) return false;
+        if (Formulas.getRandomValue(1, 100) > chance) return false;
+
+        int protectorLevel = JobConstant.getProtectorLvl(jobLevel);
+        GameMap map = p.getCurMap();
+        int cellId = p.getCurCell().getId();
+
+        MonsterGroup group = new MonsterGroup(0, map, cellId,
+                protectorId + "," + protectorLevel + "," + protectorLevel);
+        map.startFightVersusProtectors(p, group);
+        return p.getFight() != null;
+    }
+
+    private static int computeProtectorChance(int jobLevel) {
+        if (jobLevel < 20) {
+            return 0;
+        }
+
+        int chance = 2 + Math.max(0, (jobLevel - 20) / 20);
+        return Math.min(chance, 5);
+    }
+
+    private static int findProtectorForResource(int resourceItemId) {
+        for (int[] entry : JobConstant.JOB_PROTECTORS) {
+            if (entry.length >= 2 && entry[1] == resourceItemId) {
+                return entry[0];
+            }
+        }
+        return -1;
     }
     //endregion
 
