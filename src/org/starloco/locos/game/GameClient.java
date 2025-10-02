@@ -1850,6 +1850,12 @@ public class GameClient {
 
                 for (int k = couple.second; k > 0; k--) {
                     int type = object.getTemplate().getType();
+                    if (type == Constant.ITEM_TYPE_FAMILIER
+                            || type == Constant.ITEM_TYPE_FANTOME_FAMILIER
+                            || type == Constant.ITEM_TYPE_CERTIF_MONTURE
+                            || type == Constant.ITEM_TYPE_QUETES) {
+                        continue;
+                    }
                     if (type > 11 && type < 16 && type > 23 && type != 81 && type != 82)
                         continue;
                     for (Map.Entry<Integer, Integer> entry1 : object.getStats().getEffects().entrySet()) {
