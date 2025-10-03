@@ -190,6 +190,27 @@ public class BigStore {
         return true;
     }
 
+    public int removeBotListingsOlderThan(long cutoffMillis, int botOwnerId) {
+        int removed = 0;
+        synchronized (listingsLock) {
+            List<BigStoreListing> expired = listings.stream()
+                    .filter(listing -> listing.getOwner() == botOwnerId)
+                    .filter(listing -> listing.getListedAt() <= 0 || listing.getListedAt() < cutoffMillis)
+                    .collect(Collectors.toList());
+
+            for (BigStoreListing listing : expired) {
+                if (deleteListing(listing)) {
+                    GameObject object = listing.getGameObject();
+                    if (object != null) {
+                        World.world.removeGameObject(object.getGuid());
+                    }
+                    removed++;
+                }
+            }
+        }
+        return removed;
+    }
+
     public boolean removeListing(Account account, int listingId) {
         Player player = account.getCurrentPlayer();
         List<BigStoreListing> accountListings = account.getHdvEntries(this.hdvId);

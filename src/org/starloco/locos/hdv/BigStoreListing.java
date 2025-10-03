@@ -11,17 +11,23 @@ public class BigStoreListing {
     private final int price;
     private final BigStoreListingLotSize lotSize;
     private final GameObject gameObject;
+    private final long listedAt;
 
     public BigStoreListing(int price, byte amount, int owner, GameObject gameObject) {
-        this(-1, price, amount, owner, gameObject);
+        this(-1, price, amount, owner, gameObject, System.currentTimeMillis());
     }
 
     public BigStoreListing(int id, int price, byte amount, int owner, GameObject gameObject) {
+        this(id, price, amount, owner, gameObject, System.currentTimeMillis());
+    }
+
+    public BigStoreListing(int id, int price, byte amount, int owner, GameObject gameObject, long listedAt) {
         this.id = id;
         this.price = price;
         this.lotSize = BigStoreListingLotSize.fromValue(amount);
         this.gameObject = gameObject;
         this.owner = owner;
+        this.listedAt = listedAt;
     }
 
     public int getId() {
@@ -61,6 +67,14 @@ public class BigStoreListing {
 
     public GameObject getGameObject() {
         return this.gameObject;
+    }
+
+    public long getListedAt() {
+        return this.listedAt;
+    }
+
+    public String getSellDateValue() {
+        return Long.toString(this.listedAt);
     }
 
     public String parseToEL() {

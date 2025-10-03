@@ -28,6 +28,9 @@ import org.starloco.locos.event.type.Event;
 import org.starloco.locos.event.type.EventFindMe;
 import org.starloco.locos.fight.Challenge;
 import org.starloco.locos.fight.Fight;
+import org.starloco.locos.hdv.BigStore;
+import org.starloco.locos.hdv.BigStoreListing;
+import org.starloco.locos.hdv.BigStoreListingLotSize;
 import org.starloco.locos.game.GameClient;
 import org.starloco.locos.game.GameServer;
 import org.starloco.locos.game.action.ExchangeAction;
@@ -46,9 +49,13 @@ import org.starloco.locos.util.TimerWaiter;
 
 import java.util.*;
 import java.util.Map.Entry;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 public class CommandAdmin extends AdminUser {
+
+    private static final int AHBOT_OWNER_ID = 0;
 
     public CommandAdmin(Player player) {
         super(player);
@@ -83,6 +90,70 @@ public class CommandAdmin extends AdminUser {
         if (command.equalsIgnoreCase("LOG")) {
             Config.debug = !Config.debug;
             this.sendMessage("Les logs console sont : " + (Config.debug ? "active" : "disable"));
+            return;
+        } else if (command.equalsIgnoreCase("AHBOT")) {
+            BigStore bigStore = World.world.getHdv(this.getPlayer().getCurMap().getId());
+            if (bigStore == null) {
+                this.sendMessage("Vous devez être sur une carte d'hôtel de vente pour utiliser cette commande.");
+                return;
+            }
+
+            AhBotData data = DatabaseManager.get(AhBotData.class);
+            data.loadFully();
+
+            List<AhBotData.AhBotEntry> entries = data.getEntries();
+            if (entries.isEmpty()) {
+                this.sendMessage("Aucune entrée trouvée pour l'AH bot.");
+                return;
+            }
+
+            long cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1);
+            int removedListings = bigStore.removeBotListingsOlderThan(cutoff, AHBOT_OWNER_ID);
+
+            int createdListings = 0;
+            for (AhBotData.AhBotEntry entry : entries) {
+                if (entry.getAveragePrice() <= 0) {
+                    continue;
+                }
+
+                ObjectTemplate template = World.world.getObjTemplate(entry.getTemplateId());
+                if (template == null) {
+                    continue;
+                }
+
+                for (BigStoreListingLotSize lotSize : BigStoreListingLotSize.values()) {
+                    double chance = clampAhbotChance(getAhbotChance(lotSize));
+                    if (chance <= 0) {
+                        continue;
+                    }
+
+                    if (chance < 1.0 && ThreadLocalRandom.current().nextDouble() >= chance) {
+                        continue;
+                    }
+
+                    GameObject item = template.createNewItem(lotSize.amount, false);
+                    if (item == null) {
+                        continue;
+                    }
+
+                    World.world.addGameObject(item);
+
+                    long price = Math.round(entry.getAveragePrice() * Config.ahbotPriceRate * lotSize.amount);
+                    if (price <= 0 || price > Integer.MAX_VALUE) {
+                        World.world.removeGameObject(item.getGuid());
+                        continue;
+                    }
+
+                    BigStoreListing listing = new BigStoreListing((int) price, (byte) lotSize.value, AHBOT_OWNER_ID, item);
+                    if (bigStore.addEntry(listing)) {
+                        createdListings++;
+                    } else {
+                        World.world.removeGameObject(item.getGuid());
+                    }
+                }
+            }
+
+            this.sendMessage("AH bot a retiré " + removedListings + " anciennes offres et a ajouté " + createdListings + " nouvelles offres dans cet hôtel de vente.");
             return;
         } else if (command.equalsIgnoreCase("CHALL")) {
             Challenge challenge = new Challenge(this.getPlayer().getFight(), Integer.parseInt(infos[1]), 0, 0);
@@ -3202,5 +3273,28 @@ public class CommandAdmin extends AdminUser {
             default:
                 return "Unk";
         }
+    }
+
+    private double getAhbotChance(BigStoreListingLotSize lotSize) {
+        switch (lotSize) {
+            case SingleItem:
+                return Config.ahbotStackChanceSingle;
+            case TenItems:
+                return Config.ahbotStackChanceTen;
+            case HundredItems:
+                return Config.ahbotStackChanceHundred;
+            default:
+                return 0D;
+        }
+    }
+
+    private double clampAhbotChance(double chance) {
+        if (Double.isNaN(chance) || chance <= 0D) {
+            return 0D;
+        }
+        if (chance >= 1D) {
+            return 1D;
+        }
+        return chance;
     }
 }

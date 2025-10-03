@@ -28,10 +28,11 @@ public class BigStoreListingData extends FunctionDAO<BigStoreListing> {
                     if (bigStore != null) {
                         GameObject object = World.world.getGameObject(result.getInt("itemID"));
                         if (object == null) {
-                            this.delete(new BigStoreListing(result.getInt("id"), 0, (byte) 0, 0, null));
+                            this.delete(new BigStoreListing(result.getInt("id"), 0, (byte) 0, 0, null, 0));
                             continue;
                         }
-                        BigStoreListing entry = new BigStoreListing(result.getInt("id"), result.getInt("price"), result.getByte("count"), result.getInt("ownerGuid"), object);
+                        long listedAt = parseSellDate(result.getString("sellDate"));
+                        BigStoreListing entry = new BigStoreListing(result.getInt("id"), result.getInt("price"), result.getByte("count"), result.getInt("ownerGuid"), object, listedAt);
                         bigStore.addEntry(entry);
                     }
                 }
@@ -51,12 +52,13 @@ public class BigStoreListingData extends FunctionDAO<BigStoreListing> {
         PreparedStatement p = null;
         boolean ok = true;
         try {
-            p = this.getConnection().prepareStatement("INSERT INTO " + getTableName() + " (`map`,`ownerGuid`,`price`,`count`,`itemID`) VALUES(?,?,?,?,?);", Statement.RETURN_GENERATED_KEYS);
+            p = this.getConnection().prepareStatement("INSERT INTO " + getTableName() + " (`map`,`ownerGuid`,`price`,`count`,`sellDate`,`itemID`) VALUES(?,?,?,?,?,?);", Statement.RETURN_GENERATED_KEYS);
             p.setInt(1, entity.getHdvId());
             p.setInt(2, entity.getOwner());
             p.setInt(3, entity.getPrice());
             p.setInt(4, entity.getLotSize().value);
-            p.setInt(5, entity.getGameObject().getGuid());
+            p.setString(5, entity.getSellDateValue());
+            p.setInt(6, entity.getGameObject().getGuid());
 
             int affectedRows = p.executeUpdate();
 
@@ -108,5 +110,16 @@ public class BigStoreListingData extends FunctionDAO<BigStoreListing> {
     @Override
     public Class<?> getReferencedClass() {
         return BigStoreListingData.class;
+    }
+
+    private long parseSellDate(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return 0L;
+        }
+        try {
+            return Long.parseLong(raw);
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
     }
 }

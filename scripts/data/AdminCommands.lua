@@ -71,6 +71,7 @@ RegisterAdminCommand("POP", "[Pseudo] [message]", "Permet d'envoyer un popup à 
 RegisterAdminCommand("FREEZE", "[Pseudo]", "Empêche le joueur de se déplacer.")
 RegisterAdminCommand("BLOCKMAP", "[0 ou 1]", "(1) Bloque la map. (0) Débloque la map.")
 RegisterAdminCommand("LOG", "", "Active ou désactive le mode débug de la console.")
+RegisterAdminCommand("AHBOT", "", "Ajoute les offres configurées de l'AH bot dans l'hôtel de vente courant (x1, x10, x100).")
 RegisterAdminCommand("MAPINFO", "", "Permet d'afficher les informations de la map : PNJ, monstres.")
 RegisterAdminCommand("MOVEMOB", "", "Permet de déplacer un groupe de monstre sur la map.")
 RegisterAdminCommand("ADDNPC", "[NpcId]", "Ajoute un PNJ sur notre position.")

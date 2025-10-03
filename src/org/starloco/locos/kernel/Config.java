@@ -38,6 +38,10 @@ public class Config {
     public static double rateProspectThreshold;
     public static int gatherBaseDuration;
     public static double gatherQuantityMultiplier;
+    public static double ahbotPriceRate;
+    public static double ahbotStackChanceSingle;
+    public static double ahbotStackChanceTen;
+    public static double ahbotStackChanceHundred;
     public static boolean zoneXpBonusEnabled;
     public static int zoneXpBonusCount;
     public static double zoneXpBonusMinMultiplier;
@@ -111,6 +115,10 @@ public class Config {
             Config.rateFm = Short.parseShort(properties.getProperty(Params.RATE_FM.toString())); i++;
             Config.gatherBaseDuration = Integer.parseInt(properties.getProperty(Params.GATHER_BASE_DURATION.toString())); i++;
             Config.gatherQuantityMultiplier = Double.parseDouble(properties.getProperty(Params.GATHER_QUANTITY_MULTIPLIER.toString())); i++;
+            Config.ahbotPriceRate = Double.parseDouble(properties.getProperty(Params.AHBOT_PRICE_RATE.toString())); i++;
+            Config.ahbotStackChanceSingle = Double.parseDouble(properties.getProperty(Params.AHBOT_STACK_CHANCE_SINGLE.toString())); i++;
+            Config.ahbotStackChanceTen = Double.parseDouble(properties.getProperty(Params.AHBOT_STACK_CHANCE_TEN.toString())); i++;
+            Config.ahbotStackChanceHundred = Double.parseDouble(properties.getProperty(Params.AHBOT_STACK_CHANCE_HUNDRED.toString())); i++;
             Config.startMessage = properties.getProperty(Params.START_MESSAGE.toString()); i++;
             Config.startLevel = Integer.parseInt(properties.getProperty(Params.START_LEVEL.toString())); i++;
             Config.startKamas = Integer.parseInt(properties.getProperty(Params.START_KAMAS.toString())); i++;
@@ -271,6 +279,10 @@ public class Config {
                 .append(Params.RATE_FM).append(" 1\n")
                 .append(Params.GATHER_BASE_DURATION).append(" 12000\n")
                 .append(Params.GATHER_QUANTITY_MULTIPLIER).append(" 1\n")
+                .append(Params.AHBOT_PRICE_RATE).append(" 1.0\n")
+                .append(Params.AHBOT_STACK_CHANCE_SINGLE).append(" 1.0\n")
+                .append(Params.AHBOT_STACK_CHANCE_TEN).append(" 1.0\n")
+                .append(Params.AHBOT_STACK_CHANCE_HUNDRED).append(" 1.0\n")
                 .append(Params.START_MESSAGE).append(" \n")
                 .append(Params.START_LEVEL).append(" 1\n")
                 .append(Params.START_KAMAS).append(" 0\n")
@@ -345,6 +357,10 @@ public class Config {
         RATE_FM("system.server.game.rate.fm"),
         GATHER_BASE_DURATION("system.server.game.gather.baseDuration"),
         GATHER_QUANTITY_MULTIPLIER("system.server.game.gather.quantityMultiplier"),
+        AHBOT_PRICE_RATE("system.server.game.ahbot.priceRate"),
+        AHBOT_STACK_CHANCE_SINGLE("system.server.game.ahbot.stackChance.single"),
+        AHBOT_STACK_CHANCE_TEN("system.server.game.ahbot.stackChance.ten"),
+        AHBOT_STACK_CHANCE_HUNDRED("system.server.game.ahbot.stackChance.hundred"),
         START_MESSAGE("system.server.game.start.message"),
         START_KAMAS("system.server.game.start.kamas"),
         START_LEVEL("system.server.game.start.level"),
