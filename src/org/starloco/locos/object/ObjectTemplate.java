@@ -601,6 +601,15 @@ public class ObjectTemplate {
 
     public void applyAction(Player player, Player target, int objectId, short cellId, int quantity) {
         for (int i = 0; i < quantity; i++) {
+            if (player != null) {
+                String templateConditions = this.getConditions();
+                if (templateConditions != null && !templateConditions.isEmpty() &&
+                        !World.world.getConditionManager().validConditions(player, templateConditions)) {
+                    SocketManager.GAME_SEND_Im_PACKET(player, "119|43");
+                    break;
+                }
+            }
+
             if (World.world.getGameObject(objectId) == null) return;
             if (World.world.getGameObject(objectId).getTemplate().getType() == 85 && World.world.getGameObject(objectId).getTemplate().getId() == 7010) {
                 if (!SoulStone.isInArenaMap(player.getCurMap().getId()))
