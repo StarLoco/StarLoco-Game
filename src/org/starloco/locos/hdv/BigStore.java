@@ -2,6 +2,7 @@ package org.starloco.locos.hdv;
 
 import org.starloco.locos.client.Account;
 import org.starloco.locos.client.Player;
+import org.starloco.locos.common.SocketManager;
 import org.starloco.locos.database.DatabaseManager;
 import org.starloco.locos.database.data.game.BigStoreListingData;
 import org.starloco.locos.database.data.login.PlayerData;
@@ -332,6 +333,7 @@ public class BigStore {
         BigStore store = entry.store;
         BigStoreListing listing = entry.listing;
 
+        boolean soldByBot = false;
         synchronized (store.listingsLock) {
             if (!store.listings.contains(listing) || listing.getGameObject() == null || listing.getPrice() != price) {
                 return Optional.empty();
@@ -349,13 +351,88 @@ public class BigStore {
             obj.setPosition(Constant.ITEM_POS_NO_EQUIPED);
             obj.getTemplate().newSold(listing.getLotSize().amount, price);
 
+            soldByBot = AuctionHouseBotService.isBotOwner(listing.getOwner());
             if (!store.deleteListing(listing)) {
                 newOwner.modKamasDisplay(price);
                 return Optional.empty();
             }
         }
 
+        if (soldByBot) {
+            store.restockFromPlayerListingIfPossible(price);
+        }
+
         return Optional.of(listing);
+    }
+
+    private void restockFromPlayerListingIfPossible(int soldPrice) {
+        if (soldPrice <= 0) {
+            return;
+        }
+
+        BigStoreListing candidate;
+        GameObject restockItem;
+        BigStoreListingLotSize lotSize;
+        int purchasePrice;
+        int sellerId;
+
+        synchronized (listingsLock) {
+            Optional<BigStoreListing> candidateOpt = listings.stream()
+                    .filter(listing -> !AuctionHouseBotService.isBotOwner(listing.getOwner()))
+                    .filter(listing -> listing.getPrice() < soldPrice)
+                    .max(Comparator.comparingInt(BigStoreListing::getPrice));
+
+            if (!candidateOpt.isPresent()) {
+                return;
+            }
+
+            candidate = candidateOpt.get();
+            restockItem = candidate.getGameObject();
+            if (restockItem == null) {
+                return;
+            }
+
+            lotSize = candidate.getLotSize();
+            purchasePrice = candidate.getPrice();
+            sellerId = candidate.getOwner();
+
+            if (!deleteListing(candidate)) {
+                return;
+            }
+        }
+
+        Optional<Account> sellerAccount = Optional.ofNullable(World.world.ensureAccountLoaded(sellerId));
+        sellerAccount.ifPresent(account -> {
+            account.setBankKamas(account.getBankKamas() + purchasePrice);
+            Player onlineSeller = account.getCurrentPlayer();
+            if (onlineSeller != null) {
+                SocketManager.GAME_SEND_Im_PACKET(onlineSeller, "065;"
+                        + purchasePrice
+                        + "~"
+                        + restockItem.getTemplate().getId()
+                        + "~"
+                        + restockItem.getTemplate().getId()
+                        + "~1");
+                DatabaseManager.get(PlayerData.class).update(onlineSeller);
+            }
+        });
+
+        double multiplier = 1D + Config.ahbotRestockPriceIncrease;
+        if (Double.isNaN(multiplier) || multiplier <= 0D) {
+            multiplier = 1D;
+        }
+
+        long relistPriceLong = Math.round(purchasePrice * multiplier);
+        if (relistPriceLong <= 0L || relistPriceLong > Integer.MAX_VALUE) {
+            return;
+        }
+
+        BigStoreListing relisted = new BigStoreListing((int) relistPriceLong, (byte) lotSize.value,
+                AuctionHouseBotService.RESTOCK_OWNER_ID, restockItem);
+
+        if (!addEntry(relisted)) {
+            World.world.removeGameObject(restockItem.getGuid());
+        }
     }
 
     public String parseTaxe() {

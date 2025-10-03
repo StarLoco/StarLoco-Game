@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit;
 public class AuctionHouseBotService {
 
     public static final int BOT_OWNER_ID = 0;
+    public static final int RESTOCK_OWNER_ID = 1;
     private static final int SHARED_AH_MAP_ID = 4262;
     private static final long REFRESH_INTERVAL_MILLIS = TimeUnit.MINUTES.toMillis(30);
 
@@ -32,6 +33,10 @@ public class AuctionHouseBotService {
 
     public static AuctionHouseBotService getInstance() {
         return INSTANCE;
+    }
+
+    public static boolean isBotOwner(int ownerId) {
+        return ownerId == BOT_OWNER_ID || ownerId == RESTOCK_OWNER_ID;
     }
 
     public synchronized void start() {

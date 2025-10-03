@@ -40,6 +40,7 @@ public class Config {
     public static int gatherBaseDuration;
     public static double gatherQuantityMultiplier;
     public static double ahbotPriceRate;
+    public static double ahbotRestockPriceIncrease;
     public static double ahbotStackChanceSingle;
     public static double ahbotStackChanceTen;
     public static double ahbotStackChanceHundred;
@@ -117,6 +118,7 @@ public class Config {
             Config.gatherBaseDuration = Integer.parseInt(properties.getProperty(Params.GATHER_BASE_DURATION.toString())); i++;
             Config.gatherQuantityMultiplier = Double.parseDouble(properties.getProperty(Params.GATHER_QUANTITY_MULTIPLIER.toString())); i++;
             Config.ahbotPriceRate = Double.parseDouble(properties.getProperty(Params.AHBOT_PRICE_RATE.toString())); i++;
+            Config.ahbotRestockPriceIncrease = Double.parseDouble(properties.getProperty(Params.AHBOT_RESTOCK_PRICE_INCREASE.toString())); i++;
             Config.ahbotStackChanceSingle = Double.parseDouble(properties.getProperty(Params.AHBOT_STACK_CHANCE_SINGLE.toString())); i++;
             Config.ahbotStackChanceTen = Double.parseDouble(properties.getProperty(Params.AHBOT_STACK_CHANCE_TEN.toString())); i++;
             Config.ahbotStackChanceHundred = Double.parseDouble(properties.getProperty(Params.AHBOT_STACK_CHANCE_HUNDRED.toString())); i++;
@@ -282,6 +284,7 @@ public class Config {
                 .append(Params.GATHER_BASE_DURATION).append(" 12000\n")
                 .append(Params.GATHER_QUANTITY_MULTIPLIER).append(" 1\n")
                 .append(Params.AHBOT_PRICE_RATE).append(" 1.0\n")
+                .append(Params.AHBOT_RESTOCK_PRICE_INCREASE).append(" 0.05\n")
                 .append(Params.AHBOT_STACK_CHANCE_SINGLE).append(" 1.0\n")
                 .append(Params.AHBOT_STACK_CHANCE_TEN).append(" 1.0\n")
                 .append(Params.AHBOT_STACK_CHANCE_HUNDRED).append(" 1.0\n")
@@ -361,6 +364,7 @@ public class Config {
         GATHER_BASE_DURATION("system.server.game.gather.baseDuration"),
         GATHER_QUANTITY_MULTIPLIER("system.server.game.gather.quantityMultiplier"),
         AHBOT_PRICE_RATE("system.server.game.ahbot.priceRate"),
+        AHBOT_RESTOCK_PRICE_INCREASE("system.server.game.ahbot.restockPriceIncrease"),
         AHBOT_STACK_CHANCE_SINGLE("system.server.game.ahbot.stackChance.single"),
         AHBOT_STACK_CHANCE_TEN("system.server.game.ahbot.stackChance.ten"),
         AHBOT_STACK_CHANCE_HUNDRED("system.server.game.ahbot.stackChance.hundred"),
