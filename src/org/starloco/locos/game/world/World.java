@@ -1044,6 +1044,10 @@ public class World implements Scripted<SWorld> {
         return Hdvs.get(changeHdv(map));
     }
 
+    public Collection<BigStore> getHdvs() {
+        return Collections.unmodifiableCollection(new ArrayList<>(Hdvs.values()));
+    }
+
     public void addHdvItem(int compteID, int hdvID, BigStoreListing toAdd) {
         //Si le compte n'est pas dans la memoire
         hdvsItems.computeIfAbsent(compteID, k -> new HashMap<>()); //Ajout du compte cle:compteID et un nouveau Map<hdvID,items<>>

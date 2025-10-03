@@ -1921,7 +1921,10 @@ public class SocketManager {
     }
 
     public static void GAME_SEND_HDVITEM_SELLING(Player perso, int hdvId) {
-        String packet = "EL" + perso.getAccount().getHdvEntries(hdvId).stream()
+        List<BigStoreListing> listings = Config.auctionHousesShared
+                ? perso.getAccount().getAllHdvEntries()
+                : perso.getAccount().getHdvEntries(hdvId);
+        String packet = "EL" + listings.stream()
                 .filter(Objects::nonNull)
                 .map(BigStoreListing::parseToEL)
                 .collect(Collectors.joining("|"));

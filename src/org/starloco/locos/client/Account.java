@@ -453,8 +453,22 @@ public class Account {
         return Collections.unmodifiableList(Optional.ofNullable(this.hdvsItems.get(id)).orElse(Collections.emptyList()));
     }
 
+    public List<BigStoreListing> getAllHdvEntries() {
+        return Collections.unmodifiableList(this.hdvsItems.values().stream()
+                .filter(Objects::nonNull)
+                .flatMap(Collection::stream)
+                .collect(Collectors.toList()));
+    }
+
     public int countHdvEntries(int id) {
         return Optional.ofNullable(this.hdvsItems.get(id)).orElse(Collections.emptyList()).size();
+    }
+
+    public int countAllHdvEntries() {
+        return this.hdvsItems.values().stream()
+                .filter(Objects::nonNull)
+                .mapToInt(List::size)
+                .sum();
     }
 
     public void resetAllChars() {

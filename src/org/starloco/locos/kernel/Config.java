@@ -17,7 +17,8 @@ public class Config {
     public static final long startTime = System.currentTimeMillis();
     public static boolean isRunning = false, isSaving = false,
             encryption, debug, logs, subscription, autoReboot, resetLimit, maxPets,
-            allZaap, allEmotes, allowMulePvp, modeChristmas, modeHalloween, modeHeroic, modeTileman, modeEvent;
+            allZaap, allEmotes, allowMulePvp, modeChristmas, modeHalloween, modeHeroic, modeTileman, modeEvent,
+            auctionHousesShared;
 
     private static final Set<DayOfWeek> ALL_DAYS = Collections.unmodifiableSet(EnumSet.allOf(DayOfWeek.class));
     public static Set<DayOfWeek> autoRebootDays = ALL_DAYS;
@@ -119,6 +120,7 @@ public class Config {
             Config.ahbotStackChanceSingle = Double.parseDouble(properties.getProperty(Params.AHBOT_STACK_CHANCE_SINGLE.toString())); i++;
             Config.ahbotStackChanceTen = Double.parseDouble(properties.getProperty(Params.AHBOT_STACK_CHANCE_TEN.toString())); i++;
             Config.ahbotStackChanceHundred = Double.parseDouble(properties.getProperty(Params.AHBOT_STACK_CHANCE_HUNDRED.toString())); i++;
+            Config.auctionHousesShared = Boolean.parseBoolean(properties.getProperty(Params.AUCTION_HOUSES_SHARED.toString(), "false")); i++;
             Config.startMessage = properties.getProperty(Params.START_MESSAGE.toString()); i++;
             Config.startLevel = Integer.parseInt(properties.getProperty(Params.START_LEVEL.toString())); i++;
             Config.startKamas = Integer.parseInt(properties.getProperty(Params.START_KAMAS.toString())); i++;
@@ -283,6 +285,7 @@ public class Config {
                 .append(Params.AHBOT_STACK_CHANCE_SINGLE).append(" 1.0\n")
                 .append(Params.AHBOT_STACK_CHANCE_TEN).append(" 1.0\n")
                 .append(Params.AHBOT_STACK_CHANCE_HUNDRED).append(" 1.0\n")
+                .append(Params.AUCTION_HOUSES_SHARED).append(" false\n")
                 .append(Params.START_MESSAGE).append(" \n")
                 .append(Params.START_LEVEL).append(" 1\n")
                 .append(Params.START_KAMAS).append(" 0\n")
@@ -361,6 +364,7 @@ public class Config {
         AHBOT_STACK_CHANCE_SINGLE("system.server.game.ahbot.stackChance.single"),
         AHBOT_STACK_CHANCE_TEN("system.server.game.ahbot.stackChance.ten"),
         AHBOT_STACK_CHANCE_HUNDRED("system.server.game.ahbot.stackChance.hundred"),
+        AUCTION_HOUSES_SHARED("system.server.game.auction.shared"),
         START_MESSAGE("system.server.game.start.message"),
         START_KAMAS("system.server.game.start.kamas"),
         START_LEVEL("system.server.game.start.level"),

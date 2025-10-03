@@ -7,6 +7,7 @@ import org.starloco.locos.database.data.game.BigStoreListingData;
 import org.starloco.locos.database.data.login.PlayerData;
 import org.starloco.locos.entity.monster.Monster;
 import org.starloco.locos.game.world.World;
+import org.starloco.locos.kernel.Config;
 import org.starloco.locos.kernel.Constant;
 import org.starloco.locos.object.GameObject;
 import org.starloco.locos.object.entity.SoulStone;
@@ -45,7 +46,16 @@ public class BigStore {
         }
     }
 
-    private static final Comparator<BigStoreListing> priceASC = Comparator.comparingInt(BigStoreListing::getPrice);
+    private static class ListingEntry {
+        private final BigStore store;
+        private final BigStoreListing listing;
+
+        private ListingEntry(BigStore store, BigStoreListing listing) {
+            this.store = store;
+            this.listing = listing;
+        }
+    }
+
     private static final DecimalFormat pattern = new DecimalFormat("0.0");
     // defaultCategoryFilter returns true if categoryId == template.type
     private static final CategoryFilter defaultCategoryFilter = (c, e) -> c == e.getGameObject().getTemplate().getType();
@@ -88,42 +98,91 @@ public class BigStore {
         return maxAccountItem;
     }
 
+    private List<Integer> getEffectiveCategories() {
+        if (!Config.auctionHousesShared) {
+            return categories;
+        }
+        return World.world.getHdvs().stream()
+                .flatMap(store -> store.categories.stream())
+                .distinct()
+                .sorted()
+                .collect(Collectors.toList());
+    }
+
     public String getStrCategory() {
-        return categories.stream().map(String::valueOf).collect(Collectors.joining(","));
+        return getEffectiveCategories().stream().map(String::valueOf).collect(Collectors.joining(","));
     }
 
     public short getLvlMax() {
         return lvlMax;
     }
 
-    private Stream<BigStoreListing> getEntriesByTemplate(int categoryId, int template) {
+    private List<ListingEntry> snapshotListings() {
+        if (!Config.auctionHousesShared) {
+            synchronized (listingsLock) {
+                return listings.stream().map(listing -> new ListingEntry(this, listing)).collect(Collectors.toList());
+            }
+        }
+
+        List<ListingEntry> entries = new ArrayList<>();
+        for (BigStore store : World.world.getHdvs()) {
+            synchronized (store.listingsLock) {
+                store.listings.stream().map(listing -> new ListingEntry(store, listing)).forEach(entries::add);
+            }
+        }
+        return entries;
+    }
+
+    private Stream<ListingEntry> getEntriesByTemplateEntries(int categoryId, int template) {
+        CategoryFilter filter = categoryFilters(categoryId);
         Function<BigStoreListing, Stream<Integer>> templateMapper = categoryTemplateMapper(categoryId);
-        return listings.stream().filter(e -> templateMapper.apply(e).anyMatch(i -> i == template));
+        return snapshotListings().stream()
+                .filter(entry -> filter.apply(categoryId, entry.listing))
+                .filter(entry -> templateMapper.apply(entry.listing).anyMatch(i -> i == template));
+    }
+
+    private Stream<BigStoreListing> getEntriesByTemplate(int categoryId, int template) {
+        return getEntriesByTemplateEntries(categoryId, template).map(entry -> entry.listing);
+    }
+
+    private int encodeLineId(BigStore store, BigStoreListing listing) {
+        if (!Config.auctionHousesShared) {
+            return listing.getLineId();
+        }
+        return (store.getHdvId() << 16) | (listing.getLineId() & 0xFFFF);
     }
 
     public List<CheapestListings> linesForTemplate(int category, int templateId) {
-        synchronized (listingsLock) {
-            return getEntriesByTemplate(category, templateId).collect(Collectors.groupingBy(BigStoreListing::getLineId)).entrySet().stream()
+        return getEntriesByTemplateEntries(category, templateId)
+                .collect(Collectors.groupingBy(entry -> encodeLineId(entry.store, entry.listing)))
+                .entrySet().stream()
                 .map(lineEntries -> {
-                    Pair<Integer, String> desc = lineIDToItemDesc.get(lineEntries.getKey());
+                    ListingEntry sample = lineEntries.getValue().get(0);
+                    Pair<Integer, String> desc = sample.store.lineIDToItemDesc.get(sample.listing.getLineId());
+                    if (desc == null) {
+                        return null;
+                    }
 
-                    Map<BigStoreListingLotSize, Optional<BigStoreListing>> cheapestByQuantity = lineEntries.getValue().stream()
-                            .collect(Collectors.groupingBy(BigStoreListing::getLotSize, Collectors.minBy(priceASC)));
+                    Map<BigStoreListingLotSize, Optional<ListingEntry>> cheapestByQuantity = lineEntries.getValue().stream()
+                            .collect(Collectors.groupingBy(entry -> entry.listing.getLotSize(),
+                                    Collectors.minBy(Comparator.comparingInt(e -> e.listing.getPrice()))));
 
                     int[] cheapest = Arrays.stream(BigStoreListingLotSize.values())
-                            .mapToInt(size -> cheapestByQuantity.getOrDefault(size, Optional.empty()).map(BigStoreListing::getPrice).orElse(0))
+                            .mapToInt(size -> cheapestByQuantity.getOrDefault(size, Optional.empty())
+                                    .map(e -> e.listing.getPrice()).orElse(0))
                             .toArray();
 
                     return new CheapestListings(lineEntries.getKey(), desc.first, desc.second, cheapest);
-                }).collect(Collectors.toList());
-        }
+                })
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
     }
 
-    private Optional<BigStoreListing> cheapestListing(int category, int templateId, int ligneId, BigStoreListingLotSize amount) {
-        return getEntriesByTemplate(category, templateId)
-            .filter(e -> e.getLineId() == ligneId)
-            .filter(e -> e.getLotSize() == amount)
-            .min(priceASC);
+    private Optional<ListingEntry> cheapestListing(int category, int templateId, int ligneId, BigStoreListingLotSize amount) {
+        return getEntriesByTemplateEntries(category, templateId)
+            .filter(entry -> encodeLineId(entry.store, entry.listing) == ligneId)
+            .filter(entry -> entry.listing.getLotSize() == amount)
+            .min(Comparator.comparingInt(entry -> entry.listing.getPrice()));
     }
 
     private CategoryFilter categoryFilters(int category) {
@@ -213,27 +272,42 @@ public class BigStore {
 
     public boolean removeListing(Account account, int listingId) {
         Player player = account.getCurrentPlayer();
-        List<BigStoreListing> accountListings = account.getHdvEntries(this.hdvId);
-        if(accountListings.isEmpty()) return false;
-        if(player == null) return false;
-        
-        synchronized (listingsLock) {
-            Optional<BigStoreListing> listing = accountListings.stream()
+        if (player == null) return false;
+
+        List<BigStoreListing> accountListings = Config.auctionHousesShared
+                ? account.getAllHdvEntries()
+                : account.getHdvEntries(this.hdvId);
+        if (accountListings.isEmpty()) return false;
+
+        Optional<BigStoreListing> listingOpt = accountListings.stream()
                 .filter(e -> e.getId() == listingId)
                 .findFirst();
-            if(!listing.isPresent() || !this.listings.contains(listing.get())) return false;
-            if(!deleteListing(listing.get())) return false;
+        if (!listingOpt.isPresent()) return false;
 
-            GameObject obj = listing.get().getGameObject();
-            if (account.getCurrentPlayer().addObjetSimiler(obj, true, -1)) {
-                World.world.removeGameObject(obj.getGuid());
-            } else {
-                account.getCurrentPlayer().addItem(obj, true);
-            }
-
-            DatabaseManager.get(PlayerData.class).update(player);
-            return true;
+        BigStoreListing listing = listingOpt.get();
+        BigStore ownerStore = Config.auctionHousesShared ? World.world.getHdv(listing.getHdvId()) : this;
+        if (ownerStore == null) {
+            return false;
         }
+
+        synchronized (ownerStore.listingsLock) {
+            if (!ownerStore.listings.contains(listing)) {
+                return false;
+            }
+            if (!ownerStore.deleteListing(listing)) {
+                return false;
+            }
+        }
+
+        GameObject obj = listing.getGameObject();
+        if (account.getCurrentPlayer().addObjetSimiler(obj, true, -1)) {
+            World.world.removeGameObject(obj.getGuid());
+        } else {
+            account.getCurrentPlayer().addItem(obj, true);
+        }
+
+        DatabaseManager.get(PlayerData.class).update(player);
+        return true;
     }
 
     private boolean deleteListing(BigStoreListing listing) {
@@ -249,27 +323,39 @@ public class BigStore {
     }
 
     public Optional<BigStoreListing> buyItem(int category, int templateId, int lineID, BigStoreListingLotSize amount, int price, Player newOwner) {
-        synchronized (listingsLock) {
-            return cheapestListing(category, templateId, lineID, amount)
-                .filter(e -> e.getGameObject() != null)
-                .filter(e -> e.getPrice() == price)
-                .map(e -> {
-                    if(!newOwner.modKamasDisplay(-price)) {
-                        return null;
-                    }
-
-                    Optional<Account> prevOwner = Optional.ofNullable(World.world.ensureAccountLoaded(e.getOwner()));
-                    prevOwner.ifPresent(p -> p.setBankKamas(p.getBankKamas() + price));
-
-                    GameObject obj = e.getGameObject();
-                    newOwner.addItem(obj, true, false);
-                    obj.setPosition(Constant.ITEM_POS_NO_EQUIPED);
-                    obj.getTemplate().newSold(e.getLotSize().amount, price);
-
-                    deleteListing(e);
-                    return e;
-                });
+        Optional<ListingEntry> entryOpt = cheapestListing(category, templateId, lineID, amount);
+        if (!entryOpt.isPresent()) {
+            return Optional.empty();
         }
+
+        ListingEntry entry = entryOpt.get();
+        BigStore store = entry.store;
+        BigStoreListing listing = entry.listing;
+
+        synchronized (store.listingsLock) {
+            if (!store.listings.contains(listing) || listing.getGameObject() == null || listing.getPrice() != price) {
+                return Optional.empty();
+            }
+
+            if(!newOwner.modKamasDisplay(-price)) {
+                return Optional.empty();
+            }
+
+            Optional<Account> prevOwner = Optional.ofNullable(World.world.ensureAccountLoaded(listing.getOwner()));
+            prevOwner.ifPresent(p -> p.setBankKamas(p.getBankKamas() + price));
+
+            GameObject obj = listing.getGameObject();
+            newOwner.addItem(obj, true, false);
+            obj.setPosition(Constant.ITEM_POS_NO_EQUIPED);
+            obj.getTemplate().newSold(listing.getLotSize().amount, price);
+
+            if (!store.deleteListing(listing)) {
+                newOwner.modKamasDisplay(price);
+                return Optional.empty();
+            }
+        }
+
+        return Optional.of(listing);
     }
 
     public String parseTaxe() {
@@ -279,11 +365,10 @@ public class BigStore {
     public List<Integer> getCategoryContent(int category) {
         CategoryFilter filter = categoryFilters(category);
         Function<BigStoreListing, Stream<Integer>> templateMapper = categoryTemplateMapper(category);
-        synchronized (listingsLock) {
-            return listings.stream().filter(c -> filter.apply(category, c))
-                .flatMap(templateMapper)
+        return snapshotListings().stream()
+                .filter(entry -> filter.apply(category, entry.listing))
+                .flatMap(entry -> templateMapper.apply(entry.listing))
                 .distinct()
                 .collect(Collectors.toList());
-        }
     }
 }

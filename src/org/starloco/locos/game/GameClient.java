@@ -2506,7 +2506,10 @@ public class GameClient {
 
                         if (!this.player.hasItemGuid(itmID))//V?rifie si le this.playernnage a bien l'item sp?cifi? et l'argent pour payer la taxe
                             return;
-                        if (this.player.getAccount().countHdvEntries(curBigStore.getHdvId()) >= curBigStore.getMaxAccountItem()) {
+                        int currentListings = Config.auctionHousesShared
+                                ? this.player.getAccount().countAllHdvEntries()
+                                : this.player.getAccount().countHdvEntries(curBigStore.getHdvId());
+                        if (currentListings >= curBigStore.getMaxAccountItem()) {
                             SocketManager.GAME_SEND_Im_PACKET(this.player, "058");
                             return;
                         }
