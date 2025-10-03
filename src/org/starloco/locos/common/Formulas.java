@@ -183,27 +183,27 @@ public class Formulas {
                     return 10;
                 return 0;
             case 3:
-                if (lvl > 9 && lvl < 80)
+                if (lvl < 80)
                     return 25;
                 return 0;
             case 4:
-                if (lvl > 19)
+                if (lvl > 9)
                     return 50;
                 return 0;
             case 5:
-                if (lvl > 39)
+                if (lvl > 29)
                     return 100;
                 return 0;
             case 6:
-                if (lvl > 59)
+                if (lvl > 49)
                     return 250;
                 return 0;
             case 7:
-                if (lvl > 79)
+                if (lvl > 69)
                     return 500;
                 return 0;
             case 8:
-                if (lvl > 99)
+                if (lvl > 89)
                     return 1000;
                 return 0;
         }
