@@ -18,6 +18,7 @@ import org.starloco.locos.game.GameServer;
 import org.starloco.locos.game.scheduler.Updatable;
 import org.starloco.locos.game.scheduler.entity.WorldPub;
 import org.starloco.locos.game.scheduler.entity.WorldSave;
+import org.starloco.locos.hdv.AuctionHouseBotService;
 import org.starloco.locos.game.world.World;
 import org.starloco.locos.util.TimerWaiter;
 
@@ -76,6 +77,7 @@ public class Main {
         if(DatabaseManager.getInstance().isConnected()) {
             Config.isRunning = true;
                 World.world.createWorld();
+                AuctionHouseBotService.getInstance().start();
                 BotManager.initialize();
 
             new GameServer().initialize();
