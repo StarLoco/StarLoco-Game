@@ -3448,6 +3448,38 @@ public class Fight {
         SocketManager.GAME_SEND_FIGHT_CHANGE_PLACE_PACKET_TO_FIGHT(this, 3, player.getId(), cell);
     }
 
+    public void swapPreparationPositions(Player player, Player target) {
+        Fighter fighter = getFighterByPerso(player);
+        Fighter targetFighter = getFighterByPerso(target);
+
+        if (fighter == null || targetFighter == null) {
+            return;
+        }
+
+        if (getState() != Constant.FIGHT_STATE_PLACE || player.isReady()) {
+            return;
+        }
+
+        GameCase playerCell = fighter.getCell();
+        GameCase targetCell = targetFighter.getCell();
+
+        if (playerCell == null || targetCell == null) {
+            return;
+        }
+
+        playerCell.removeFighter(fighter);
+        targetCell.removeFighter(targetFighter);
+
+        fighter.setCell(targetCell);
+        targetFighter.setCell(playerCell);
+
+        playerCell.addFighter(targetFighter);
+        targetCell.addFighter(fighter);
+
+        SocketManager.GAME_SEND_FIGHT_CHANGE_PLACE_PACKET_TO_FIGHT(this, 3, player.getId(), targetCell.getId());
+        SocketManager.GAME_SEND_FIGHT_CHANGE_PLACE_PACKET_TO_FIGHT(this, 3, target.getId(), playerCell.getId());
+    }
+
     public boolean isOccuped(int cell) {
         return getMap().getCase(cell) == null || !getMap().getCase(cell).getFighters().isEmpty();
     }

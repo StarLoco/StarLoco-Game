@@ -156,6 +156,9 @@ public class GameClient {
             case 'ù':
                 // Ignore for now
                 break;
+            case 'X':
+                handleSwapPositionPacket(packet, 2);
+                break;
             case 'A':
                 parseAccountPacket(packet);
                 break;
@@ -4060,6 +4063,11 @@ public class GameClient {
                 if (this.player != null)
                     parseAction(packet);
                 break;
+            case 'X':
+                if (packet.length() > 2 && packet.charAt(2) == 'M') {
+                    handleSwapPositionPacket(packet, 3);
+                }
+                break;
             case 'C':
                 if (this.player != null)
                     this.player.sendGameCreate();
@@ -4102,6 +4110,39 @@ public class GameClient {
                     getExtraInformations();
                 }
                 break;
+        }
+    }
+
+    private void handleSwapPositionPacket(String packet, int idStartIndex) {
+        if (this.player == null || packet.length() <= idStartIndex) {
+            return;
+        }
+
+        try {
+            int targetId = Integer.parseInt(packet.substring(idStartIndex));
+            Player target = World.world.getPlayer(targetId);
+
+            if (target == null) {
+                return;
+            }
+
+            Fight playerFight = this.player.getFight();
+            Fight targetFight = target.getFight();
+
+            if (playerFight == null || targetFight == null || playerFight.getId() != targetFight.getId()) {
+                return;
+            }
+
+            Party party = this.player.getParty();
+
+            if (party == null || target.getParty() == null || party != target.getParty()) {
+                this.player.sendMessage("Vous devez etre dans le meme groupe");
+                return;
+            }
+
+            playerFight.swapPreparationPositions(this.player, target);
+        } catch (NumberFormatException e) {
+            // Ignore malformed packet
         }
     }
 
