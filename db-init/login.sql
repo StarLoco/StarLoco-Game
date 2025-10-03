@@ -1,19 +1,17 @@
-USE starloco_login;
-
 /*
- Navicat MariaDB Data Transfer
+ Navicat Premium Data Transfer
 
- Source Server         : StarLoco
- Source Server Type    : MariaDB
- Source Server Version : 100322 (10.3.22-MariaDB)
+ Source Server         : localhost_3306_1
+ Source Server Type    : MySQL
+ Source Server Version : 100432 (10.4.32-MariaDB)
  Source Host           : localhost:3306
- Source Schema         : login
+ Source Schema         : login_save
 
- Target Server Type    : MariaDB
- Target Server Version : 100322 (10.3.22-MariaDB)
+ Target Server Type    : MySQL
+ Target Server Version : 100432 (10.4.32-MariaDB)
  File Encoding         : 65001
 
- Date: 30/04/2023 08:50:34
+ Date: 03/10/2025 09:13:47
 */
 
 SET NAMES utf8mb4;
@@ -26,7 +24,7 @@ DROP TABLE IF EXISTS `administration_ban_ip`;
 CREATE TABLE `administration_ban_ip`  (
   `ip` varchar(15) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
   PRIMARY KEY (`ip`) USING BTREE
-) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of administration_ban_ip
@@ -37,17 +35,31 @@ CREATE TABLE `administration_ban_ip`  (
 -- ----------------------------
 DROP TABLE IF EXISTS `client_rss_news`;
 CREATE TABLE `client_rss_news`  (
-  `id` int(11) NOT NULL,
+  `id` int NOT NULL,
   `title_fr` varchar(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '',
   `title_en` varchar(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '',
-  `date` bigint(20) NOT NULL,
+  `date` bigint NOT NULL,
   `icon` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
   `link` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = latin1 COLLATE = latin1_swedish_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = latin1 COLLATE = latin1_swedish_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of client_rss_news
+-- ----------------------------
+
+-- ----------------------------
+-- Table structure for player_unlocked_maps
+-- ----------------------------
+DROP TABLE IF EXISTS `player_unlocked_maps`;
+CREATE TABLE `player_unlocked_maps`  (
+  `player_id` int NOT NULL,
+  `map_id` int NOT NULL,
+  PRIMARY KEY (`player_id`, `map_id`) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of player_unlocked_maps
 -- ----------------------------
 
 -- ----------------------------
@@ -55,11 +67,11 @@ CREATE TABLE `client_rss_news`  (
 -- ----------------------------
 DROP TABLE IF EXISTS `website_shop_categories`;
 CREATE TABLE `website_shop_categories`  (
-  `id` tinyint(4) NOT NULL,
+  `id` tinyint NOT NULL,
   `name` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
-  `active` int(11) NOT NULL DEFAULT 1,
+  `active` int NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of website_shop_categories
@@ -107,14 +119,14 @@ INSERT INTO `website_shop_categories` VALUES (127, 'Potion métier 100k exp', 0)
 DROP TABLE IF EXISTS `website_shop_objects`;
 CREATE TABLE `website_shop_objects`  (
   `name` text CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL,
-  `template` int(11) NOT NULL,
+  `template` int NOT NULL,
   `jp` tinyint(1) NOT NULL DEFAULT 0,
-  `price` int(11) NOT NULL DEFAULT 1000000,
-  `category` int(11) NOT NULL DEFAULT -1,
+  `price` int NOT NULL DEFAULT 1000000,
+  `category` int NOT NULL DEFAULT -1,
   `server` varchar(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '1',
-  `active` int(11) NOT NULL DEFAULT 0,
+  `active` int NOT NULL DEFAULT 0,
   PRIMARY KEY (`template`, `server`) USING BTREE
-) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of website_shop_objects
@@ -574,12 +586,12 @@ INSERT INTO `website_shop_objects` VALUES ('Coffre de point Boutique', 26012, 1,
 -- ----------------------------
 DROP TABLE IF EXISTS `website_shop_objects_purchases`;
 CREATE TABLE `website_shop_objects_purchases`  (
-  `account` int(11) NULL DEFAULT NULL,
-  `template` int(11) NULL DEFAULT NULL,
-  `quantite` int(11) NOT NULL DEFAULT 1,
-  `server` int(11) NULL DEFAULT NULL,
+  `account` int NULL DEFAULT NULL,
+  `template` int NULL DEFAULT NULL,
+  `quantite` int NOT NULL DEFAULT 1,
+  `server` int NULL DEFAULT NULL,
   `date` datetime NULL DEFAULT NULL
-) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Fixed;
+) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = FIXED;
 
 -- ----------------------------
 -- Records of website_shop_objects_purchases
@@ -590,15 +602,15 @@ CREATE TABLE `website_shop_objects_purchases`  (
 -- ----------------------------
 DROP TABLE IF EXISTS `website_shop_objects_templates`;
 CREATE TABLE `website_shop_objects_templates`  (
-  `id` int(11) NOT NULL DEFAULT 0,
-  `type` int(11) NOT NULL DEFAULT 0,
-  `name` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `description` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `skin` int(11) NULL DEFAULT NULL,
-  `level` int(11) NULL DEFAULT NULL,
-  `effects` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
+  `id` int NOT NULL DEFAULT 0,
+  `type` int NOT NULL DEFAULT 0,
+  `name` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL,
+  `description` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL,
+  `skin` int NULL DEFAULT NULL,
+  `level` int NULL DEFAULT NULL,
+  `effects` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL,
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of website_shop_objects_templates
@@ -10140,12 +10152,12 @@ INSERT INTO `website_shop_objects_templates` VALUES (26012, 12, 'Coffre de point
 DROP TABLE IF EXISTS `website_shop_points_purchases`;
 CREATE TABLE `website_shop_points_purchases`  (
   `account` varchar(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `points` int(11) NOT NULL DEFAULT 0,
+  `points` int NOT NULL DEFAULT 0,
   `code` varchar(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `pays` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `type` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
+  `pays` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL,
+  `type` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL,
   `date` datetime NULL DEFAULT NULL
-) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of website_shop_points_purchases
@@ -10156,7 +10168,7 @@ CREATE TABLE `website_shop_points_purchases`  (
 -- ----------------------------
 DROP TABLE IF EXISTS `website_timeline_news`;
 CREATE TABLE `website_timeline_news`  (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `id` int NOT NULL AUTO_INCREMENT,
   `author` varchar(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
   `title` varchar(100) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
   `title_en` varchar(100) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
@@ -10167,7 +10179,7 @@ CREATE TABLE `website_timeline_news`  (
   `date` datetime NOT NULL,
   `img` varchar(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '',
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = MyISAM AUTO_INCREMENT = 21 CHARACTER SET = latin1 COLLATE = latin1_swedish_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM AUTO_INCREMENT = 21 CHARACTER SET = latin1 COLLATE = latin1_swedish_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of website_timeline_news
@@ -10178,13 +10190,13 @@ CREATE TABLE `website_timeline_news`  (
 -- ----------------------------
 DROP TABLE IF EXISTS `website_timeline_news_comments`;
 CREATE TABLE `website_timeline_news_comments`  (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `id_news` int(11) NULL DEFAULT NULL,
+  `id` int NOT NULL AUTO_INCREMENT,
+  `id_news` int NULL DEFAULT NULL,
   `username` varchar(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
   `comment` varchar(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
   `date` datetime NULL DEFAULT NULL,
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 6 CHARACTER SET = latin1 COLLATE = latin1_swedish_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = latin1 COLLATE = latin1_swedish_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of website_timeline_news_comments
@@ -10196,8 +10208,8 @@ CREATE TABLE `website_timeline_news_comments`  (
 DROP TABLE IF EXISTS `website_users_votes`;
 CREATE TABLE `website_users_votes`  (
   `ip` varchar(20) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
-  `date` bigint(20) NOT NULL
-) ENGINE = MyISAM CHARACTER SET = latin1 COLLATE = latin1_swedish_ci ROW_FORMAT = Dynamic;
+  `date` bigint NOT NULL
+) ENGINE = MyISAM CHARACTER SET = latin1 COLLATE = latin1_swedish_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of website_users_votes
@@ -10208,10 +10220,10 @@ CREATE TABLE `website_users_votes`  (
 -- ----------------------------
 DROP TABLE IF EXISTS `world_accounts`;
 CREATE TABLE `world_accounts`  (
-  `guid` int(11) NOT NULL AUTO_INCREMENT,
+  `guid` int NOT NULL AUTO_INCREMENT,
   `account` varchar(30) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `pass` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `muteTime` int(11) NOT NULL DEFAULT 0,
+  `pass` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL,
+  `muteTime` int NOT NULL DEFAULT 0,
   `email` varchar(100) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
   `lastIP` varchar(25) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
   `lastConnectionDate` varchar(100) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
@@ -10219,48 +10231,45 @@ CREATE TABLE `world_accounts`  (
   `question` varchar(100) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT 'supprimer ?',
   `reponse` varchar(100) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT 'oui',
   `pseudo` varchar(30) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `banned` tinyint(4) NOT NULL DEFAULT 0,
-  `bannedTime` bigint(20) NOT NULL DEFAULT 0,
+  `banned` tinyint NOT NULL DEFAULT 0,
+  `bannedTime` bigint NOT NULL DEFAULT 0,
   `reload_needed` tinyint(1) NULL DEFAULT 1,
   `friends` varchar(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
   `enemy` varchar(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `points` int(11) NOT NULL DEFAULT 0,
-  `logged` int(11) NOT NULL DEFAULT 0,
-  `subscribe` bigint(20) NOT NULL DEFAULT 0,
-  `vip` int(11) NOT NULL DEFAULT 0,
-  `muteRaison` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `mutePseudo` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `lastConnectDay` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
+  `points` int NOT NULL DEFAULT 0,
+  `logged` int NOT NULL DEFAULT 0,
+  `subscribe` bigint NOT NULL DEFAULT 0,
+  `vip` int NOT NULL DEFAULT 0,
+  `muteRaison` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL,
+  `mutePseudo` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL,
+  `lastConnectDay` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL,
   `dateRegister` varchar(10) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
   `lastVoteIP` varchar(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `heurevote` bigint(20) NOT NULL DEFAULT 0,
-  `totalVotes` int(11) NOT NULL DEFAULT 0,
-  `twitter` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `facebook` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `google` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `votes` int(11) NOT NULL DEFAULT 0,
+  `heurevote` bigint NOT NULL DEFAULT 0,
+  `totalVotes` int NOT NULL DEFAULT 0,
+  `twitter` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL,
+  `facebook` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL,
+  `google` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL,
+  `votes` int NOT NULL DEFAULT 0,
   PRIMARY KEY (`guid`) USING BTREE,
   UNIQUE INDEX `account`(`account`) USING BTREE
-) ENGINE = MyISAM AUTO_INCREMENT = 4 CHARACTER SET = latin1 COLLATE = latin1_swedish_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM AUTO_INCREMENT = 1 CHARACTER SET = latin1 COLLATE = latin1_swedish_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of world_accounts
 -- ----------------------------
-INSERT INTO `world_accounts` VALUES (1, 'test', 'ff594f8cf10ca2e3ad4279375f0d0e688a7eca861000e7ecc63ae4b105c8be7bcb57e8c1172ea460c462c6f715508dc356fd964cf41644682db1feffd466769a', 0, NULL, '127.0.0.1', '2023~04~27~09~31', 0, 'supprimer ?', 'oui', 'dofus', 0, 0, 1, '', '', 0, 1, 0, 0, NULL, '', NULL, NULL, NULL, 0, 0, NULL, NULL, NULL, 0);
-INSERT INTO `world_accounts` VALUES (2, 'test2', 'ff594f8cf10ca2e3ad4279375f0d0e688a7eca861000e7ecc63ae4b105c8be7bcb57e8c1172ea460c462c6f715508dc356fd964cf41644682db1feffd466769a', 0, NULL, NULL, NULL, 0, 'supprimer ?', 'oui', 'dofus1', 0, 0, 1, NULL, NULL, 0, 1, 0, 0, NULL, NULL, NULL, NULL, NULL, 0, 0, NULL, NULL, NULL, 0);
-INSERT INTO `world_accounts` VALUES (3, 'test3', 'ff594f8cf10ca2e3ad4279375f0d0e688a7eca861000e7ecc63ae4b105c8be7bcb57e8c1172ea460c462c6f715508dc356fd964cf41644682db1feffd466769a', 0, NULL, NULL, NULL, 0, 'supprimer ?', 'oui', 'dofus2', 0, 0, 1, NULL, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, 0, 0, NULL, NULL, NULL, 0);
 
 -- ----------------------------
 -- Table structure for world_base_areas
 -- ----------------------------
 DROP TABLE IF EXISTS `world_base_areas`;
 CREATE TABLE `world_base_areas`  (
-  `id` int(11) NOT NULL,
-  `superarea` int(11) NOT NULL,
+  `id` int NOT NULL,
+  `superarea` int NOT NULL,
   `name` varchar(100) CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL,
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `id`(`id`) USING BTREE
-) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of world_base_areas
@@ -10324,15 +10333,15 @@ INSERT INTO `world_base_areas` VALUES (2000, 0, 'Île Maudite');
 -- ----------------------------
 DROP TABLE IF EXISTS `world_base_houses`;
 CREATE TABLE `world_base_houses`  (
-  `id` int(10) UNSIGNED NOT NULL,
-  `map_id` int(10) UNSIGNED NOT NULL DEFAULT 0,
-  `cell_id` int(10) UNSIGNED NOT NULL DEFAULT 0,
+  `id` int UNSIGNED NOT NULL,
+  `map_id` int UNSIGNED NOT NULL DEFAULT 0,
+  `cell_id` int UNSIGNED NOT NULL DEFAULT 0,
   `saleBase` text CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL,
-  `mapid` int(11) NOT NULL DEFAULT 0,
-  `caseid` int(11) NOT NULL DEFAULT 0,
+  `mapid` int NOT NULL DEFAULT 0,
+  `caseid` int NOT NULL DEFAULT 0,
   `maps` varchar(255) CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL DEFAULT '',
   PRIMARY KEY (`id`, `map_id`, `cell_id`, `mapid`) USING BTREE
-) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of world_base_houses
@@ -11397,16 +11406,16 @@ INSERT INTO `world_base_houses` VALUES (932, 11233, 198, '4000000', 11341, 198, 
 -- ----------------------------
 DROP TABLE IF EXISTS `world_base_mountparks`;
 CREATE TABLE `world_base_mountparks`  (
-  `mapid` int(11) NOT NULL,
-  `cellid` int(11) NOT NULL,
-  `size` int(11) NOT NULL,
-  `sizeObj` int(11) NOT NULL,
-  `priceBase` int(11) NOT NULL,
-  `cellMount` int(11) NOT NULL,
-  `cellPorte` int(11) NOT NULL,
+  `mapid` int NOT NULL,
+  `cellid` int NOT NULL,
+  `size` int NOT NULL,
+  `sizeObj` int NOT NULL,
+  `priceBase` int NOT NULL,
+  `cellMount` int NOT NULL,
+  `cellPorte` int NOT NULL,
   `cellEnclos` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
   PRIMARY KEY (`mapid`) USING BTREE
-) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of world_base_mountparks
@@ -11869,12 +11878,12 @@ INSERT INTO `world_base_mountparks` VALUES (20015, 402, 10, 10, 2150000, 372, 38
 -- ----------------------------
 DROP TABLE IF EXISTS `world_base_sub_areas`;
 CREATE TABLE `world_base_sub_areas`  (
-  `id` int(11) NOT NULL,
-  `area` int(11) NOT NULL,
+  `id` int NOT NULL,
+  `area` int NOT NULL,
   `name` varchar(200) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
   `nearest_sub_areas` varchar(200) CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL DEFAULT '',
   INDEX `id`(`id`) USING BTREE
-) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of world_base_sub_areas
@@ -12262,12 +12271,12 @@ INSERT INTO `world_base_sub_areas` VALUES (1050, 2000, 'Marécages Profonds', ''
 -- ----------------------------
 DROP TABLE IF EXISTS `world_base_trunks`;
 CREATE TABLE `world_base_trunks`  (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `id_house` int(11) NOT NULL,
-  `mapid` int(11) NOT NULL,
-  `cellid` int(11) NOT NULL,
+  `id` int NOT NULL AUTO_INCREMENT,
+  `id_house` int NOT NULL,
+  `mapid` int NOT NULL,
+  `cellid` int NOT NULL,
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = MyISAM AUTO_INCREMENT = 333 CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Fixed;
+) ENGINE = MyISAM AUTO_INCREMENT = 333 CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = FIXED;
 
 -- ----------------------------
 -- Records of world_base_trunks
@@ -12621,15 +12630,15 @@ INSERT INTO `world_base_trunks` VALUES (332, 1157, 11804, 99);
 -- ----------------------------
 DROP TABLE IF EXISTS `world_event_type`;
 CREATE TABLE `world_event_type`  (
-  `id` int(11) NOT NULL,
-  `maxPlayers` int(11) NOT NULL DEFAULT 8,
+  `id` int NOT NULL,
+  `maxPlayers` int NOT NULL DEFAULT 8,
   `name` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
   `description` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
   `firstWinner` varchar(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '',
   `secondWinner` varchar(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '',
   `thirdWinner` varchar(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '',
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = latin1 COLLATE = latin1_swedish_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = latin1 COLLATE = latin1_swedish_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of world_event_type
@@ -12640,25 +12649,25 @@ CREATE TABLE `world_event_type`  (
 -- ----------------------------
 DROP TABLE IF EXISTS `world_guilds`;
 CREATE TABLE `world_guilds`  (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `id` int NOT NULL AUTO_INCREMENT,
   `name` varchar(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
   `emblem` varchar(20) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
-  `lvl` int(11) NOT NULL DEFAULT 1,
-  `xp` bigint(20) NOT NULL DEFAULT 0,
-  `capital` int(11) NOT NULL DEFAULT 0,
-  `maxCollectors` int(11) NOT NULL DEFAULT 1,
+  `lvl` int NOT NULL DEFAULT 1,
+  `xp` bigint NOT NULL DEFAULT 0,
+  `capital` int NOT NULL DEFAULT 0,
+  `maxCollectors` int NOT NULL DEFAULT 1,
   `spells` varchar(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '462;0|461;0|460;0|459;0|458;0|457;0|456;0|455;0|454;0|453;0|452;0|451;0|',
   `stats` varchar(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '176;100|158;1000|124;100|',
-  `date` bigint(20) NOT NULL,
+  `date` bigint NOT NULL,
   `note` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
-  `noteTimestamp` bigint(20) NOT NULL DEFAULT 0,
+  `noteTimestamp` bigint NOT NULL DEFAULT 0,
   `noteAuthor` varchar(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '',
   `information` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
-  `informationTimestamp` bigint(20) NOT NULL DEFAULT 0,
+  `informationTimestamp` bigint NOT NULL DEFAULT 0,
   `informationAuthor` varchar(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '',
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `id`(`id`) USING BTREE
-) ENGINE = MyISAM AUTO_INCREMENT = 1 CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM AUTO_INCREMENT = 1 CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of world_guilds
@@ -12669,33 +12678,33 @@ CREATE TABLE `world_guilds`  (
 -- ----------------------------
 DROP TABLE IF EXISTS `world_mounts`;
 CREATE TABLE `world_mounts`  (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `color` int(11) NOT NULL,
-  `sex` int(11) NOT NULL,
+  `id` int NOT NULL AUTO_INCREMENT,
+  `color` int NOT NULL,
+  `sex` int NOT NULL,
   `name` varchar(30) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
-  `xp` int(11) NOT NULL,
-  `level` int(11) NOT NULL,
-  `endurance` int(11) NOT NULL,
-  `amour` int(11) NOT NULL,
-  `maturity` int(11) NOT NULL,
-  `serenity` int(11) NOT NULL,
-  `reproductions` int(11) NOT NULL,
-  `fatigue` int(11) NOT NULL,
-  `energy` int(11) NOT NULL,
+  `xp` int NOT NULL,
+  `level` int NOT NULL,
+  `endurance` int NOT NULL,
+  `amour` int NOT NULL,
+  `maturity` int NOT NULL,
+  `serenity` int NOT NULL,
+  `reproductions` int NOT NULL,
+  `fatigue` int NOT NULL,
+  `energy` int NOT NULL,
   `objects` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
   `ancestors` varchar(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT ',,,,,,,,,,,,,',
   `capacitys` varchar(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '0',
-  `size` int(11) NOT NULL,
-  `map` int(11) NOT NULL,
-  `cell` int(11) NOT NULL,
+  `size` int NOT NULL,
+  `map` int NOT NULL,
+  `cell` int NOT NULL,
   `owner` int(11) UNSIGNED ZEROFILL NOT NULL,
-  `orientation` int(11) NOT NULL,
-  `fecundatedDate` bigint(20) NOT NULL,
-  `couple` int(11) NOT NULL,
-  `savage` int(11) NOT NULL,
+  `orientation` int NOT NULL,
+  `fecundatedDate` bigint NOT NULL,
+  `couple` int NOT NULL,
+  `savage` int NOT NULL,
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `id`(`id`) USING BTREE
-) ENGINE = MyISAM AUTO_INCREMENT = 1 CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM AUTO_INCREMENT = 1 CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of world_mounts
@@ -12706,33 +12715,27 @@ CREATE TABLE `world_mounts`  (
 -- ----------------------------
 DROP TABLE IF EXISTS `world_objects`;
 CREATE TABLE `world_objects`  (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `template` int(11) NOT NULL,
-  `quantity` int(11) NOT NULL,
-  `position` int(11) NOT NULL,
+  `id` int NOT NULL AUTO_INCREMENT,
+  `template` int NOT NULL,
+  `quantity` int NOT NULL,
+  `position` int NOT NULL,
   `stats` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
-  `puit` int(11) NOT NULL DEFAULT 0,
+  `puit` int NOT NULL DEFAULT 0,
   UNIQUE INDEX `guid`(`id`) USING BTREE
-) ENGINE = MyISAM AUTO_INCREMENT = 7 CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM AUTO_INCREMENT = 1 CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of world_objects
 -- ----------------------------
-INSERT INTO `world_objects` VALUES (1, 2473, 1, -1, '76#1#0#0#0d0+1,77#2#0#0#0d0+2,7b#1#0#0#0d0+1,7c#2#0#0#0d0+2,7e#2#0#0#0d0+2', 0);
-INSERT INTO `world_objects` VALUES (2, 2474, 1, -1, '76#2#0#0#0d0+2,77#2#0#0#0d0+2,7b#1#0#0#0d0+1,7c#2#0#0#0d0+2,7e#1#0#0#0d0+1', 0);
-INSERT INTO `world_objects` VALUES (3, 2475, 1, -1, '76#2#0#0#0d0+2,77#1#0#0#0d0+1,7b#1#0#0#0d0+1,7c#1#0#0#0d0+1,7e#2#0#0#0d0+2', 0);
-INSERT INTO `world_objects` VALUES (4, 2476, 1, -1, '76#2#0#0#0d0+2,77#1#0#0#0d0+1,7b#2#0#0#0d0+2,7c#1#0#0#0d0+1,7e#1#0#0#0d0+1', 0);
-INSERT INTO `world_objects` VALUES (5, 2477, 1, -1, '76#1#0#0#0d0+1,77#1#0#0#0d0+1,7b#2#0#0#0d0+2,7c#2#0#0#0d0+2,7e#1#0#0#0d0+1', 0);
-INSERT INTO `world_objects` VALUES (6, 2478, 1, -1, '76#2#0#0#0d0+2,77#2#0#0#0d0+2,7b#1#0#0#0d0+1,7c#1#0#0#0d0+1,7e#1#0#0#0d0+1', 0);
 
 -- ----------------------------
 -- Table structure for world_obvijevans
 -- ----------------------------
 DROP TABLE IF EXISTS `world_obvijevans`;
 CREATE TABLE `world_obvijevans`  (
-  `id` int(11) NOT NULL,
-  `template` int(11) NOT NULL
-) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Fixed;
+  `id` int NOT NULL,
+  `template` int NOT NULL
+) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = FIXED;
 
 -- ----------------------------
 -- Records of world_obvijevans
@@ -12743,16 +12746,16 @@ CREATE TABLE `world_obvijevans`  (
 -- ----------------------------
 DROP TABLE IF EXISTS `world_pets`;
 CREATE TABLE `world_pets`  (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `template` int(11) NOT NULL,
+  `id` int NOT NULL AUTO_INCREMENT,
+  `template` int NOT NULL,
   `lastEatDate` longtext CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
-  `quantityEat` int(11) NOT NULL,
-  `pdv` int(11) NOT NULL,
-  `corpulence` int(11) NOT NULL,
-  `isEPO` int(11) NOT NULL DEFAULT 0,
+  `quantityEat` int NOT NULL,
+  `pdv` int NOT NULL,
+  `corpulence` int NOT NULL,
+  `isEPO` int NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `id`(`id`) USING BTREE
-) ENGINE = MyISAM AUTO_INCREMENT = 1 CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM AUTO_INCREMENT = 1 CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of world_pets
@@ -12763,93 +12766,88 @@ CREATE TABLE `world_pets`  (
 -- ----------------------------
 DROP TABLE IF EXISTS `world_players`;
 CREATE TABLE `world_players`  (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `id` int NOT NULL AUTO_INCREMENT,
   `name` varchar(30) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
-  `account` int(11) NOT NULL,
-  `groupe` int(11) NOT NULL DEFAULT 0,
-  `sexe` tinyint(4) NOT NULL,
-  `class` smallint(6) NOT NULL,
-  `color1` int(11) NOT NULL,
-  `color2` int(11) NOT NULL,
-  `color3` int(11) NOT NULL,
-  `kamas` bigint(20) NOT NULL,
-  `spellboost` int(11) NOT NULL,
-  `capital` int(11) NOT NULL,
-  `energy` int(11) NOT NULL DEFAULT 10000,
-  `level` int(11) NOT NULL,
-  `xp` bigint(20) NOT NULL DEFAULT 0,
-  `size` int(11) NOT NULL,
-  `gfx` int(11) NOT NULL,
-  `alignement` int(11) NOT NULL DEFAULT 0,
-  `honor` int(11) NOT NULL DEFAULT 0,
-  `deshonor` int(11) NOT NULL DEFAULT 0,
-  `alvl` int(11) NOT NULL DEFAULT 0 COMMENT 'Niveau alignement',
-  `vitalite` int(11) NOT NULL DEFAULT 101,
-  `force` int(11) NOT NULL DEFAULT 101,
-  `sagesse` int(11) NOT NULL DEFAULT 101,
-  `intelligence` int(11) NOT NULL DEFAULT 101,
-  `chance` int(11) NOT NULL DEFAULT 101,
-  `agilite` int(11) NOT NULL DEFAULT 101,
-  `seeFriend` tinyint(4) NOT NULL DEFAULT 1,
-  `seeAlign` tinyint(4) NOT NULL DEFAULT 0,
-  `seeSeller` tinyint(4) NOT NULL DEFAULT 0,
+  `account` int NOT NULL,
+  `groupe` int NOT NULL DEFAULT 0,
+  `sexe` tinyint NOT NULL,
+  `class` smallint NOT NULL,
+  `color1` int NOT NULL,
+  `color2` int NOT NULL,
+  `color3` int NOT NULL,
+  `kamas` bigint NOT NULL,
+  `spellboost` int NOT NULL,
+  `capital` int NOT NULL,
+  `energy` int NOT NULL DEFAULT 10000,
+  `level` int NOT NULL,
+  `xp` bigint NOT NULL DEFAULT 0,
+  `size` int NOT NULL,
+  `gfx` int NOT NULL,
+  `alignement` int NOT NULL DEFAULT 0,
+  `honor` int NOT NULL DEFAULT 0,
+  `deshonor` int NOT NULL DEFAULT 0,
+  `alvl` int NOT NULL DEFAULT 0 COMMENT 'Niveau alignement',
+  `vitalite` int NOT NULL DEFAULT 101,
+  `force` int NOT NULL DEFAULT 101,
+  `sagesse` int NOT NULL DEFAULT 101,
+  `intelligence` int NOT NULL DEFAULT 101,
+  `chance` int NOT NULL DEFAULT 101,
+  `agilite` int NOT NULL DEFAULT 101,
+  `seeFriend` tinyint NOT NULL DEFAULT 1,
+  `seeAlign` tinyint NOT NULL DEFAULT 0,
+  `seeSeller` tinyint NOT NULL DEFAULT 0,
   `canaux` varchar(15) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '*#%!pi$:?',
-  `map` int(11) NOT NULL,
-  `cell` int(11) NOT NULL,
-  `pdvper` int(11) NOT NULL DEFAULT 100,
+  `map` int NOT NULL,
+  `cell` int NOT NULL,
+  `pdvper` int NOT NULL DEFAULT 100,
   `spells` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
   `objets` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
   `storeObjets` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
   `savepos` varchar(20) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '10298,314',
   `zaaps` varchar(250) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '',
   `jobs` varchar(300) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT '',
-  `mountxpgive` int(11) NOT NULL DEFAULT 0,
-  `mount` int(11) NOT NULL DEFAULT -1,
-  `title` int(11) NOT NULL DEFAULT 0,
-  `wife` int(11) NOT NULL DEFAULT 0,
-  `morphMode` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
+  `mountxpgive` int NOT NULL DEFAULT 0,
+  `mount` int NOT NULL DEFAULT -1,
+  `title` int NOT NULL DEFAULT 0,
+  `wife` int NOT NULL DEFAULT 0,
+  `morphMode` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL,
   `emotes` varchar(500) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT '',
-  `prison` bigint(20) NOT NULL DEFAULT 0,
-  `server` int(11) NOT NULL,
-  `logged` int(11) NULL DEFAULT 0,
+  `prison` bigint NOT NULL DEFAULT 0,
+  `server` int NOT NULL,
+  `logged` int NULL DEFAULT 0,
   `allTitle` varchar(500) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
   `parcho` varchar(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `timeDeblo` bigint(20) NULL DEFAULT NULL,
-  `noall` tinyint(4) NOT NULL DEFAULT 0,
+  `timeDeblo` bigint NULL DEFAULT NULL,
+  `noall` tinyint NOT NULL DEFAULT 0,
   `cms_view_armor` tinyint(1) NULL DEFAULT 0,
   `cms_message` varchar(255) CHARACTER SET utf8 COLLATE utf8_general_ci NULL DEFAULT 'Aucun message',
-  `cms_price` int(11) NULL DEFAULT 0,
+  `cms_price` int NULL DEFAULT 0,
   `cms_on_market` tinyint(1) NULL DEFAULT 0,
   `deadInformation` varchar(255) CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL DEFAULT '0,0,0,0',
-  `deathCount` int(11) NOT NULL DEFAULT 0,
-  `totalKills` int(11) NOT NULL DEFAULT 0,
-  `tileman_credits` int(11) NOT NULL DEFAULT 0,
-  `tileman_credit_xp` bigint(20) NOT NULL DEFAULT 0,
-  `revive` tinyint(4) NOT NULL DEFAULT 0,
+  `deathCount` int NOT NULL DEFAULT 0,
+  `totalKills` int NOT NULL DEFAULT 0,
+  `tileman_credits` int NOT NULL DEFAULT 0,
+  `tileman_credit_xp` bigint NOT NULL DEFAULT 0,
+  `revive` tinyint NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = MyISAM AUTO_INCREMENT = 2 CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM AUTO_INCREMENT = 1 CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
--- Table structure for player_unlocked_maps
+-- Records of world_players
 -- ----------------------------
-CREATE TABLE IF NOT EXISTS `player_unlocked_maps` (
-  `player_id` int(11) NOT NULL,
-  `map_id` int(11) NOT NULL,
-  PRIMARY KEY (`player_id`, `map_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- ----------------------------
 -- Table structure for world_players_quests
 -- ----------------------------
 DROP TABLE IF EXISTS `world_players_quests`;
 CREATE TABLE `world_players_quests`  (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `quest` int(11) NOT NULL,
-  `finish` int(11) NOT NULL,
-  `player` int(11) NOT NULL,
-  `stepsValidation` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
+  `id` int NOT NULL AUTO_INCREMENT,
+  `quest` int NOT NULL,
+  `finish` int NOT NULL,
+  `player` int NOT NULL,
+  `stepsValidation` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL,
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = MyISAM AUTO_INCREMENT = 1 CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM AUTO_INCREMENT = 1 CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of world_players_quests
@@ -12861,8 +12859,8 @@ CREATE TABLE `world_players_quests`  (
 DROP TABLE IF EXISTS `world_pubs`;
 CREATE TABLE `world_pubs`  (
   `data` text CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL,
-  `server` int(11) NOT NULL DEFAULT 1
-) ENGINE = InnoDB CHARACTER SET = latin1 COLLATE = latin1_swedish_ci ROW_FORMAT = Dynamic;
+  `server` int NOT NULL DEFAULT 1
+) ENGINE = InnoDB CHARACTER SET = latin1 COLLATE = latin1_swedish_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of world_pubs
@@ -12873,21 +12871,21 @@ CREATE TABLE `world_pubs`  (
 -- ----------------------------
 DROP TABLE IF EXISTS `world_servers`;
 CREATE TABLE `world_servers`  (
-  `id` int(11) NOT NULL DEFAULT 0,
-  `key` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL DEFAULT NULL,
-  `population` int(11) NULL DEFAULT 0,
-  `isSubscriberServer` int(11) NULL DEFAULT 1,
-  `uptime` bigint(20) NOT NULL DEFAULT 0,
+  `id` int NOT NULL DEFAULT 0,
+  `key` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL,
+  `population` int NULL DEFAULT 0,
+  `isSubscriberServer` int NULL DEFAULT 1,
+  `uptime` bigint NOT NULL DEFAULT 0,
   `name` text CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = MyISAM CHARACTER SET = latin1 COLLATE = latin1_swedish_ci ROW_FORMAT = Dynamic;
+) ENGINE = MyISAM CHARACTER SET = latin1 COLLATE = latin1_swedish_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of world_servers
 -- ----------------------------
-INSERT INTO `world_servers` VALUES (601, 'eratz', 1, 0, 1682583478242, 'Eratz');
+INSERT INTO `world_servers` VALUES (601, 'eratz', 1, 0, 1759265331381, 'Eratz');
 INSERT INTO `world_servers` VALUES (602, 'henual', 1, 0, 1527821975802, 'Henual');
-INSERT INTO `world_servers` VALUES (612, 'boune', 1, 0, 1531457974154, 'Boune');
+INSERT INTO `world_servers` VALUES (612, 'boune', 1, 0, 1759473609924, 'Boune');
 INSERT INTO `world_servers` VALUES (613, 'crail', 1, 0, 1531457971212, 'Crail');
 INSERT INTO `world_servers` VALUES (614, 'galgarion', 1, 0, 1536503638405, 'Galgarion');
 INSERT INTO `world_servers` VALUES (616, 'mono1', 1, 0, 1536503638405, 'Monocompte I');
