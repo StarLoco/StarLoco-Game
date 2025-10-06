@@ -2606,7 +2606,7 @@ public class Fight {
                                 finalSoin = target.getPdvMax() - target.getPdv();// Target
 
                             target.removePdv(target, -finalSoin);
-                            SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(this, 7, 100, target.getId() + "", target.getId() + ",+" + finalSoin);
+                            SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(this, 7, 108, perso.getId() + "", target.getId() + "," + finalSoin + "," + Constant.getColorByElement(Constant.ELEMENT_NEUTRE));
                         }
                     }
                 }

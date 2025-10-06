@@ -1264,14 +1264,14 @@ public class SpellEffect implements Cloneable {
 					finalDommage = target.getPdv();//Target va mourrir
 				target.removePdv(caster, finalDommage);
 				finalDommage = -(finalDommage);
-				SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 100, caster.getId()
-						+ "", target.getId() + "," + finalDommage);
+                                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 100, caster.getId()
+                                                + "", target.getId() + "," + finalDommage + "," + Constant.getColorByElement(Constant.ELEMENT_NEUTRE));
 				//Vol de vie
 				int heal = (int) (-finalDommage) / 2;
 				if ((caster.getPdv() + heal) > caster.getPdvMax())
 					heal = caster.getPdvMax() - caster.getPdv();
 				caster.removePdv(caster, -heal);
-				SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, target.getId() + "", caster.getId() + "," + heal);
+                                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId() + "", caster.getId() + "," + heal + "," + Constant.getColorByElement(Constant.ELEMENT_NEUTRE));
 
 				if (target.getPdv() <= 0) {
 					fight.onFighterDie(target, target);
@@ -1634,9 +1634,9 @@ public class SpellEffect implements Cloneable {
 			for (Fighter target : targets) {
 				if ((val + target.getPdv()) > target.getPdvMax())
 					val = target.getPdvMax() - target.getPdv();//Target va mourrir
-				target.removePdv(caster, -val);
-				SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 100, caster.getId()
-						+ "", target.getId() + ",+" + val);
+                                target.removePdv(caster, -val);
+                                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId()
+                                                + "", target.getId() + "," + val + "," + Constant.getColorByElement(Constant.ELEMENT_NEUTRE));
 			}
 			if (caster.getPdv() <= 0)
 				fight.onFighterDie(caster, caster);
@@ -1675,9 +1675,9 @@ public class SpellEffect implements Cloneable {
 				int heal = (int) (-finalDommage) / 2;
 				if ((caster.getPdv() + heal) > caster.getPdvMax())
 					heal = caster.getPdvMax() - caster.getPdv();
-				caster.removePdv(caster, -heal);
-				SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 100, target.getId()
-						+ "", caster.getId() + "," + heal);
+                                caster.removePdv(caster, -heal);
+                                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId()
+                                                + "", caster.getId() + "," + heal + "," + Constant.getColorByElement(Constant.ELEMENT_EAU));
 				if (target.getMob() != null)
 					checkMonsters(fight, target, 91);
 				if (target.getPdv() <= 0) {
@@ -1721,9 +1721,9 @@ public class SpellEffect implements Cloneable {
 				int heal = (int) (-finalDommage) / 2;
 				if ((caster.getPdv() + heal) > caster.getPdvMax())
 					heal = caster.getPdvMax() - caster.getPdv();
-				caster.removePdv(caster, -heal);
-				SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 100, target.getId()
-						+ "", caster.getId() + "," + heal);
+                                caster.removePdv(caster, -heal);
+                                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId()
+                                                + "", caster.getId() + "," + heal + "," + Constant.getColorByElement(Constant.ELEMENT_EAU));
 				if (target.getMob() != null)
 					checkMonsters(fight, target, 91);
 				if (target.getPdv() <= 0) {
@@ -1771,9 +1771,9 @@ public class SpellEffect implements Cloneable {
 				int heal = (int) (-finalDommage) / 2;
 				if ((caster.getPdv() + heal) > caster.getPdvMax())
 					heal = caster.getPdvMax() - caster.getPdv();
-				caster.removePdv(caster, -heal);
-				SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 100, target.getId()
-						+ "", caster.getId() + "," + heal);
+                                caster.removePdv(caster, -heal);
+                                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId()
+                                                + "", caster.getId() + "," + heal + "," + Constant.getColorByElement(Constant.ELEMENT_TERRE));
 				if (target.getMob() != null)
 					checkMonsters(fight, target, 92);
 				if (target.getPdv() <= 0) {
@@ -1814,9 +1814,9 @@ public class SpellEffect implements Cloneable {
 				int heal = (int) (-finalDommage) / 2;
 				if ((caster.getPdv() + heal) > caster.getPdvMax())
 					heal = caster.getPdvMax() - caster.getPdv();
-				caster.removePdv(caster, -heal);
-				SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 100, target.getId()
-						+ "", caster.getId() + "," + heal);
+                                caster.removePdv(caster, -heal);
+                                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId()
+                                                + "", caster.getId() + "," + heal + "," + Constant.getColorByElement(Constant.ELEMENT_TERRE));
 				if (target.getMob() != null)
 					checkMonsters(fight, target, 92);
 				if (target.getPdv() <= 0) {
@@ -1864,9 +1864,9 @@ public class SpellEffect implements Cloneable {
 				int heal = (int) (-finalDommage) / 2;
 				if ((caster.getPdv() + heal) > caster.getPdvMax())
 					heal = caster.getPdvMax() - caster.getPdv();
-				caster.removePdv(caster, -heal);
-				SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 100, target.getId()
-						+ "", caster.getId() + "," + heal);
+                                caster.removePdv(caster, -heal);
+                                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId()
+                                                + "", caster.getId() + "," + heal + "," + Constant.getColorByElement(Constant.ELEMENT_AIR));
 				if (target.getMob() != null)
 					checkMonsters(fight, target, 93);
 				if (target.getPdv() <= 0) {
@@ -1908,9 +1908,9 @@ public class SpellEffect implements Cloneable {
 				int heal = (int) (-finalDommage) / 2;
 				if ((caster.getPdv() + heal) > caster.getPdvMax())
 					heal = caster.getPdvMax() - caster.getPdv();
-				caster.removePdv(caster, -heal);
-				SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 100, target.getId()
-						+ "", caster.getId() + "," + heal);
+                                caster.removePdv(caster, -heal);
+                                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId()
+                                                + "", caster.getId() + "," + heal + "," + Constant.getColorByElement(Constant.ELEMENT_AIR));
 				if (target.getMob() != null)
 					checkMonsters(fight, target, 93);
 				if (target.getPdv() <= 0) {
@@ -1958,8 +1958,8 @@ public class SpellEffect implements Cloneable {
 				int heal = (int) (-finalDommage) / 2;
 				if ((caster.getPdv() + heal) > caster.getPdvMax())
 					heal = caster.getPdvMax() - caster.getPdv();
-				caster.removePdv(caster, -heal);
-				SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 100, target.getId() + "", caster.getId() + "," + heal);
+                                caster.removePdv(caster, -heal);
+                                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId() + "", caster.getId() + "," + heal + "," + Constant.getColorByElement(Constant.ELEMENT_FEU));
 				if (target.getMob() != null)
 					checkMonsters(fight, target, 94);
 				if (target.getPdv() <= 0) {
@@ -2001,9 +2001,9 @@ public class SpellEffect implements Cloneable {
 				int heal = (int) (-finalDommage) / 2;
 				if ((caster.getPdv() + heal) > caster.getPdvMax())
 					heal = caster.getPdvMax() - caster.getPdv();
-				caster.removePdv(caster, -heal);
-				SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 100, target.getId()
-						+ "", caster.getId() + "," + heal);
+                                caster.removePdv(caster, -heal);
+                                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId()
+                                                + "", caster.getId() + "," + heal + "," + Constant.getColorByElement(Constant.ELEMENT_FEU));
 				if (target.getMob() != null)
 					checkMonsters(fight, target, 94);
 				if (target.getPdv() <= 0) {
@@ -2052,9 +2052,9 @@ public class SpellEffect implements Cloneable {
 				int heal = (int) (-finalDommage) / 2;
 				if ((caster.getPdv() + heal) > caster.getPdvMax())
 					heal = caster.getPdvMax() - caster.getPdv();
-				caster.removePdv(caster, -heal);
-				SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 100, target.getId()
-						+ "", caster.getId() + "," + heal);
+                                caster.removePdv(caster, -heal);
+                                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId()
+                                                + "", caster.getId() + "," + heal + "," + Constant.getColorByElement(Constant.ELEMENT_NEUTRE));
 				if (target.getMob() != null)
 					checkMonsters(fight, target, 95);
 				if (target.getPdv() <= 0) {
@@ -2097,9 +2097,9 @@ public class SpellEffect implements Cloneable {
 				int heal = (int) (-finalDommage) / 2;
 				if ((caster.getPdv() + heal) > caster.getPdvMax())
 					heal = caster.getPdvMax() - caster.getPdv();
-				caster.removePdv(caster, -heal);
-				SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 100, target.getId()
-						+ "", caster.getId() + "," + heal);
+                                caster.removePdv(caster, -heal);
+                                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId()
+                                                + "", caster.getId() + "," + heal + "," + Constant.getColorByElement(Constant.ELEMENT_NEUTRE));
 				if (target.getMob() != null)
 					checkMonsters(fight, target, 95);
 				if (target.getPdv() <= 0) {
@@ -2881,7 +2881,7 @@ public class SpellEffect implements Cloneable {
 				if (healFinal < 1)
 					healFinal = 0;
 				cible.removePdv(caster, -healFinal);
-				SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId() + "", cible.getId() + "," + healFinal);
+                                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId() + "", cible.getId() + "," + healFinal + "," + Constant.getColorByElement(Constant.ELEMENT_NEUTRE));
 				heal = heal2;
 			}
 		} else {
@@ -3257,8 +3257,8 @@ public class SpellEffect implements Cloneable {
 				if (healFinal < 1)
 					healFinal = 0;
 				cible.removePdv(caster, -healFinal);
-				SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId()
-						+ "", cible.getId() + "," + healFinal);
+                                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId()
+                                                + "", cible.getId() + "," + healFinal + "," + Constant.getColorByElement(Constant.ELEMENT_NEUTRE));
 				heal = dmg2;
 			}
 			return;
@@ -3293,8 +3293,8 @@ public class SpellEffect implements Cloneable {
 				if (healFinal < 1)
 					healFinal = 0;
 				cible.removePdv(caster, -healFinal);
-				SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId()
-						+ "", cible.getId() + "," + healFinal);
+                                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId()
+                                                + "", cible.getId() + "," + healFinal + "," + Constant.getColorByElement(Constant.ELEMENT_NEUTRE));
 				heal = dmg2;
 			}
 		} else {
@@ -4615,8 +4615,8 @@ public class SpellEffect implements Cloneable {
 					if (healFinal < 1)
 						healFinal = 0;
 					caster.removePdv(caster, healFinal);
-					SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId()
-							+ "", target.getId() + "," + healFinal);
+                                        SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(fight, 7, 108, caster.getId()
+                                                        + "", target.getId() + "," + healFinal + "," + Constant.getColorByElement(Constant.ELEMENT_NEUTRE));
 
 				}
 				break;
@@ -4765,10 +4765,10 @@ public class SpellEffect implements Cloneable {
 		if (target.hasBuff(786)) {
 			if ((value + caster.getPdv()) > caster.getPdvMax())
 				value = caster.getPdvMax() - caster.getPdv();
-			caster.removePdv(caster, -value);
-			SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(target.getFight(), 7, 100, target.getId() + "", caster.getId() + ",+" + value);
-		}
-	}
+                        caster.removePdv(caster, -value);
+                        SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(target.getFight(), 7, 108, caster.getId() + "", caster.getId() + "," + value + "," + Constant.getColorByElement(Constant.ELEMENT_NEUTRE));
+                }
+        }
 
 	@Override
 	public SpellEffect clone() {
