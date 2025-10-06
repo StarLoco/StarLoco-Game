@@ -10,6 +10,7 @@ import org.starloco.locos.entity.monster.Monster;
 import org.starloco.locos.game.world.World;
 import org.starloco.locos.kernel.Config;
 import org.starloco.locos.kernel.Constant;
+import org.starloco.locos.kernel.Main;
 import org.starloco.locos.object.GameObject;
 import org.starloco.locos.object.entity.SoulStone;
 import org.starloco.locos.util.Pair;
@@ -72,7 +73,7 @@ public class BigStore {
     private final HashMap<Integer, Pair<Integer, String>> lineIDToItemDesc = new HashMap<>();
     private final HashMap<Pair<Integer, String>, Integer> statHashToLineID = new HashMap<>();
     private final LinkedList<BigStoreListing> listings = new LinkedList<>();
-     private final Object listingsLock = new Object();
+    private final Object listingsLock = new Object();
 
     public BigStore(int hdvID, float taxe, short duration, short maxItemCompte, short lvlMax, String strCategory) {
         this.hdvId = hdvID;
@@ -116,6 +117,42 @@ public class BigStore {
 
     public short getLvlMax() {
         return lvlMax;
+    }
+
+    public int countListingsForTemplate(int templateId, BigStoreListingLotSize lotSize, Set<Integer> ownerIds) {
+        if (ownerIds == null || ownerIds.isEmpty()) {
+            return 0;
+        }
+
+        if (!Config.auctionHousesShared) {
+            synchronized (listingsLock) {
+                return (int) listings.stream()
+                        .filter(listing -> ownerIds.contains(listing.getOwner()))
+                        .filter(listing -> listing.getLotSize() == lotSize)
+                        .filter(listing -> {
+                            GameObject object = listing.getGameObject();
+                            return object != null && object.getTemplate() != null
+                                    && object.getTemplate().getId() == templateId;
+                        })
+                        .count();
+            }
+        }
+
+        int total = 0;
+        for (BigStore store : World.world.getHdvs()) {
+            synchronized (store.listingsLock) {
+                total += (int) store.listings.stream()
+                        .filter(listing -> ownerIds.contains(listing.getOwner()))
+                        .filter(listing -> listing.getLotSize() == lotSize)
+                        .filter(listing -> {
+                            GameObject object = listing.getGameObject();
+                            return object != null && object.getTemplate() != null
+                                    && object.getTemplate().getId() == templateId;
+                        })
+                        .count();
+            }
+        }
+        return total;
     }
 
     private List<ListingEntry> snapshotListings() {
@@ -250,27 +287,6 @@ public class BigStore {
         return true;
     }
 
-    public int removeBotListingsOlderThan(long cutoffMillis, int botOwnerId) {
-        int removed = 0;
-        synchronized (listingsLock) {
-            List<BigStoreListing> expired = listings.stream()
-                    .filter(listing -> listing.getOwner() == botOwnerId)
-                    .filter(listing -> listing.getListedAt() <= 0 || listing.getListedAt() < cutoffMillis)
-                    .collect(Collectors.toList());
-
-            for (BigStoreListing listing : expired) {
-                if (deleteListing(listing)) {
-                    GameObject object = listing.getGameObject();
-                    if (object != null) {
-                        World.world.removeGameObject(object.getGuid());
-                    }
-                    removed++;
-                }
-            }
-        }
-        return removed;
-    }
-
     public boolean removeListing(Account account, int listingId) {
         Player player = account.getCurrentPlayer();
         if (player == null) return false;
@@ -324,8 +340,14 @@ public class BigStore {
     }
 
     public Optional<BigStoreListing> buyItem(int category, int templateId, int lineID, BigStoreListingLotSize amount, int price, Player newOwner) {
+        String buyerName = newOwner != null ? newOwner.getName() : "Unknown";
+        Main.logger.debug(buyerName + " requested to buy template " + templateId + " line " + lineID +
+                " lot " + amount + " in category " + category + " for " + price + " kamas.");
+
         Optional<ListingEntry> entryOpt = cheapestListing(category, templateId, lineID, amount);
         if (!entryOpt.isPresent()) {
+            Main.logger.debug("No listing found for template " + templateId + " line " + lineID + " lot " + amount +
+                    " in category " + category + ".");
             return Optional.empty();
         }
 
@@ -335,11 +357,23 @@ public class BigStore {
 
         boolean soldByBot = false;
         synchronized (store.listingsLock) {
-            if (!store.listings.contains(listing) || listing.getGameObject() == null || listing.getPrice() != price) {
+            if (!store.listings.contains(listing)) {
+                Main.logger.debug("Listing " + listing.getId() + " is no longer available in store " + store.getHdvId() + ".");
+                return Optional.empty();
+            }
+
+            if (listing.getGameObject() == null) {
+                Main.logger.warn("Listing " + listing.getId() + " in store " + store.getHdvId() + " has no associated game object. Skipping purchase.");
+                return Optional.empty();
+            }
+
+            if (listing.getPrice() != price) {
+                Main.logger.debug("Price mismatch for listing " + listing.getId() + " (expected " + listing.getPrice() + ", provided " + price + ").");
                 return Optional.empty();
             }
 
             if(!newOwner.modKamasDisplay(-price)) {
+                Main.logger.debug("Player " + newOwner.getName() + " does not have enough kamas to buy listing " + listing.getId() + " costing " + price + ".");
                 return Optional.empty();
             }
 
@@ -353,12 +387,18 @@ public class BigStore {
 
             soldByBot = AuctionHouseBotService.isBotOwner(listing.getOwner());
             if (!store.deleteListing(listing)) {
+                Main.logger.warn("Failed to delete listing " + listing.getId() + " after purchase. Refunding player " + newOwner.getName() + ".");
                 newOwner.modKamasDisplay(price);
                 return Optional.empty();
             }
         }
 
+        AhBotBuyBackScoreService.getInstance().recordPurchase(listing);
+
+        Main.logger.debug("Listing " + listing.getId() + " sold to " + newOwner.getName() + " for " + price + " kamas (bot seller: " + soldByBot + ").");
+
         if (soldByBot) {
+            Main.logger.debug("Listing " + listing.getId() + " was sold by the AH bot. Checking for player listings to buy back.");
             store.restockFromPlayerListingIfPossible(price);
         }
 
@@ -367,39 +407,59 @@ public class BigStore {
 
     private void restockFromPlayerListingIfPossible(int soldPrice) {
         if (soldPrice <= 0) {
+            Main.logger.debug("Skipping AH bot restock because sold price " + soldPrice + " is not positive.");
             return;
         }
+
+        Main.logger.debug("Attempting AH bot restock for store " + this.hdvId + " after sale worth " + soldPrice + " kamas.");
 
         BigStoreListing candidate;
         GameObject restockItem;
         BigStoreListingLotSize lotSize;
         int purchasePrice;
         int sellerId;
+        int templateId;
+
+        AhBotBuyBackScoreService buyBackService = AhBotBuyBackScoreService.getInstance();
 
         synchronized (listingsLock) {
             Optional<BigStoreListing> candidateOpt = listings.stream()
                     .filter(listing -> !AuctionHouseBotService.isBotOwner(listing.getOwner()))
                     .filter(listing -> listing.getPrice() < soldPrice)
+                    .filter(listing -> listing.getGameObject() != null)
+                    .filter(listing -> buyBackService.hasAvailableScore(listing.getGameObject().getTemplate().getId()))
                     .max(Comparator.comparingInt(BigStoreListing::getPrice));
 
             if (!candidateOpt.isPresent()) {
+                Main.logger.debug("No eligible player listing found for AH bot buy-back in store " + this.hdvId + ".");
                 return;
             }
 
             candidate = candidateOpt.get();
             restockItem = candidate.getGameObject();
             if (restockItem == null) {
+                Main.logger.warn("Candidate listing " + candidate.getId() + " in store " + this.hdvId + " has no game object. Skipping buy-back.");
                 return;
             }
 
             lotSize = candidate.getLotSize();
             purchasePrice = candidate.getPrice();
             sellerId = candidate.getOwner();
+            templateId = restockItem.getTemplate().getId();
+
+            if (!buyBackService.consumeScore(templateId)) {
+                Main.logger.debug("Buy-back score exhausted for template " + templateId + ". Cannot restock from listing " + candidate.getId() + ".");
+                return;
+            }
 
             if (!deleteListing(candidate)) {
+                Main.logger.warn("Failed to delete candidate listing " + candidate.getId() + " for AH bot buy-back in store " + this.hdvId + ". Restoring consumed score.");
+                buyBackService.restoreScore(templateId, 1);
                 return;
             }
         }
+
+        Main.logger.debug("AH bot purchased listing " + candidate.getId() + " from player " + sellerId + " for " + purchasePrice + " kamas to restock template " + templateId + " (lot " + lotSize + ").");
 
         Optional<Account> sellerAccount = Optional.ofNullable(World.world.ensureAccountLoaded(sellerId));
         sellerAccount.ifPresent(account -> {
@@ -424,6 +484,7 @@ public class BigStore {
 
         long relistPriceLong = Math.round(purchasePrice * multiplier);
         if (relistPriceLong <= 0L || relistPriceLong > Integer.MAX_VALUE) {
+            Main.logger.warn("Calculated relist price " + relistPriceLong + " is invalid for template " + templateId + " (lot " + lotSize + ").");
             return;
         }
 
@@ -432,6 +493,10 @@ public class BigStore {
 
         if (!addEntry(relisted)) {
             World.world.removeGameObject(restockItem.getGuid());
+            buyBackService.restoreScore(templateId, 1);
+            Main.logger.warn("Failed to add restocked listing for template " + templateId + " (lot " + lotSize + "). Restored buy-back score.");
+        } else {
+            Main.logger.debug("Restocked template " + templateId + " (lot " + lotSize + ") at price " + relistPriceLong + " after AH bot purchase.");
         }
     }
 

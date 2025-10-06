@@ -44,6 +44,15 @@ public class Config {
     public static double ahbotStackChanceSingle;
     public static double ahbotStackChanceTen;
     public static double ahbotStackChanceHundred;
+    public static int ahbotStackSoftCapSingle;
+    public static int ahbotStackSoftCapTen;
+    public static int ahbotStackSoftCapHundred;
+    public static int ahbotStackHardCapSingle;
+    public static int ahbotStackHardCapTen;
+    public static int ahbotStackHardCapHundred;
+    public static int ahbotBuyBackPointsSingle;
+    public static int ahbotBuyBackPointsTen;
+    public static int ahbotBuyBackPointsHundred;
     public static boolean zoneXpBonusEnabled;
     public static int zoneXpBonusCount;
     public static double zoneXpBonusMinMultiplier;
@@ -122,6 +131,15 @@ public class Config {
             Config.ahbotStackChanceSingle = Double.parseDouble(properties.getProperty(Params.AHBOT_STACK_CHANCE_SINGLE.toString())); i++;
             Config.ahbotStackChanceTen = Double.parseDouble(properties.getProperty(Params.AHBOT_STACK_CHANCE_TEN.toString())); i++;
             Config.ahbotStackChanceHundred = Double.parseDouble(properties.getProperty(Params.AHBOT_STACK_CHANCE_HUNDRED.toString())); i++;
+            Config.ahbotStackSoftCapSingle = Integer.parseInt(properties.getProperty(Params.AHBOT_STACK_SOFT_CAP_SINGLE.toString())); i++;
+            Config.ahbotStackSoftCapTen = Integer.parseInt(properties.getProperty(Params.AHBOT_STACK_SOFT_CAP_TEN.toString())); i++;
+            Config.ahbotStackSoftCapHundred = Integer.parseInt(properties.getProperty(Params.AHBOT_STACK_SOFT_CAP_HUNDRED.toString())); i++;
+            Config.ahbotStackHardCapSingle = Integer.parseInt(properties.getProperty(Params.AHBOT_STACK_HARD_CAP_SINGLE.toString())); i++;
+            Config.ahbotStackHardCapTen = Integer.parseInt(properties.getProperty(Params.AHBOT_STACK_HARD_CAP_TEN.toString())); i++;
+            Config.ahbotStackHardCapHundred = Integer.parseInt(properties.getProperty(Params.AHBOT_STACK_HARD_CAP_HUNDRED.toString())); i++;
+            Config.ahbotBuyBackPointsSingle = Integer.parseInt(properties.getProperty(Params.AHBOT_BUYBACK_POINTS_SINGLE.toString())); i++;
+            Config.ahbotBuyBackPointsTen = Integer.parseInt(properties.getProperty(Params.AHBOT_BUYBACK_POINTS_TEN.toString())); i++;
+            Config.ahbotBuyBackPointsHundred = Integer.parseInt(properties.getProperty(Params.AHBOT_BUYBACK_POINTS_HUNDRED.toString())); i++;
             Config.auctionHousesShared = Boolean.parseBoolean(properties.getProperty(Params.AUCTION_HOUSES_SHARED.toString(), "false")); i++;
             Config.startMessage = properties.getProperty(Params.START_MESSAGE.toString()); i++;
             Config.startLevel = Integer.parseInt(properties.getProperty(Params.START_LEVEL.toString())); i++;
@@ -288,6 +306,15 @@ public class Config {
                 .append(Params.AHBOT_STACK_CHANCE_SINGLE).append(" 1.0\n")
                 .append(Params.AHBOT_STACK_CHANCE_TEN).append(" 1.0\n")
                 .append(Params.AHBOT_STACK_CHANCE_HUNDRED).append(" 1.0\n")
+                .append(Params.AHBOT_STACK_SOFT_CAP_SINGLE).append(" 5\n")
+                .append(Params.AHBOT_STACK_SOFT_CAP_TEN).append(" 5\n")
+                .append(Params.AHBOT_STACK_SOFT_CAP_HUNDRED).append(" 5\n")
+                .append(Params.AHBOT_STACK_HARD_CAP_SINGLE).append(" 10\n")
+                .append(Params.AHBOT_STACK_HARD_CAP_TEN).append(" 10\n")
+                .append(Params.AHBOT_STACK_HARD_CAP_HUNDRED).append(" 10\n")
+                .append(Params.AHBOT_BUYBACK_POINTS_SINGLE).append(" 1\n")
+                .append(Params.AHBOT_BUYBACK_POINTS_TEN).append(" 1\n")
+                .append(Params.AHBOT_BUYBACK_POINTS_HUNDRED).append(" 1\n")
                 .append(Params.AUCTION_HOUSES_SHARED).append(" false\n")
                 .append(Params.START_MESSAGE).append(" \n")
                 .append(Params.START_LEVEL).append(" 1\n")
@@ -368,6 +395,15 @@ public class Config {
         AHBOT_STACK_CHANCE_SINGLE("system.server.game.ahbot.stackChance.single"),
         AHBOT_STACK_CHANCE_TEN("system.server.game.ahbot.stackChance.ten"),
         AHBOT_STACK_CHANCE_HUNDRED("system.server.game.ahbot.stackChance.hundred"),
+        AHBOT_STACK_SOFT_CAP_SINGLE("system.server.game.ahbot.stackCap.soft.single"),
+        AHBOT_STACK_SOFT_CAP_TEN("system.server.game.ahbot.stackCap.soft.ten"),
+        AHBOT_STACK_SOFT_CAP_HUNDRED("system.server.game.ahbot.stackCap.soft.hundred"),
+        AHBOT_STACK_HARD_CAP_SINGLE("system.server.game.ahbot.stackCap.hard.single"),
+        AHBOT_STACK_HARD_CAP_TEN("system.server.game.ahbot.stackCap.hard.ten"),
+        AHBOT_STACK_HARD_CAP_HUNDRED("system.server.game.ahbot.stackCap.hard.hundred"),
+        AHBOT_BUYBACK_POINTS_SINGLE("system.server.game.ahbot.buyBackPoints.single"),
+        AHBOT_BUYBACK_POINTS_TEN("system.server.game.ahbot.buyBackPoints.ten"),
+        AHBOT_BUYBACK_POINTS_HUNDRED("system.server.game.ahbot.buyBackPoints.hundred"),
         AUCTION_HOUSES_SHARED("system.server.game.auction.shared"),
         START_MESSAGE("system.server.game.start.message"),
         START_KAMAS("system.server.game.start.kamas"),

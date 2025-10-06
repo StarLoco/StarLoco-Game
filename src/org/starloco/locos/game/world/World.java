@@ -28,6 +28,7 @@ import org.starloco.locos.entity.npc.NpcTemplate;
 import org.starloco.locos.entity.pet.Pet;
 import org.starloco.locos.entity.pet.PetEntry;
 import org.starloco.locos.fight.spells.Spell;
+import org.starloco.locos.hdv.AhBotBuyBackScoreService;
 import org.starloco.locos.hdv.BigStore;
 import org.starloco.locos.hdv.BigStoreListing;
 import org.starloco.locos.job.Job;
@@ -432,6 +433,11 @@ public class World implements Scripted<SWorld> {
 
         DatabaseManager.get(AhBotData.class).loadFully();
         logger.debug("The auction house bot data were loaded successfully.");
+
+        AhBotBuyBackScoreData buyBackScoreData = DatabaseManager.get(AhBotBuyBackScoreData.class);
+        buyBackScoreData.loadFully();
+        logger.debug("The auction house bot buy-back scores were loaded successfully.");
+        AhBotBuyBackScoreService.getInstance().initialize(buyBackScoreData.getEntries());
 
         DatabaseManager.get(RuneData.class).loadFully();
         logger.debug("The runes were loaded successfully.");

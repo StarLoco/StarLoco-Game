@@ -10,9 +10,12 @@ import org.starloco.locos.object.ObjectTemplate;
 import org.starloco.locos.util.TimerWaiter;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
@@ -25,6 +28,7 @@ public class AuctionHouseBotService {
     private static final long REFRESH_INTERVAL_MILLIS = TimeUnit.MINUTES.toMillis(30);
 
     private static final AuctionHouseBotService INSTANCE = new AuctionHouseBotService();
+    private static final Set<Integer> BOT_OWNER_IDS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(BOT_OWNER_ID, RESTOCK_OWNER_ID)));
 
     private ScheduledFuture<?> refreshTask;
 
@@ -59,13 +63,17 @@ public class AuctionHouseBotService {
     }
 
     public void refreshAll() {
+        Main.logger.debug("Starting AH bot refresh cycle.");
         List<BigStore> targetStores = resolveTargetStores();
         if (targetStores.isEmpty()) {
+            Main.logger.debug("No target stores resolved for AH bot refresh.");
             return;
         }
 
+        Main.logger.debug("Refreshing AH bot listings for " + targetStores.size() + " stores.");
         List<AhBotData.AhBotEntry> entries = loadEntries();
         if (entries.isEmpty()) {
+            Main.logger.debug("No AH bot entries available for refresh.");
             return;
         }
 
@@ -74,6 +82,7 @@ public class AuctionHouseBotService {
 
         for (BigStore store : targetStores) {
             RefreshResult result = refreshStore(store, entries);
+            Main.logger.debug("AH bot refresh result for store " + store.getHdvId() + ": removed " + result.getRemovedListings() + ", created " + result.getCreatedListings() + ".");
             totalRemoved += result.getRemovedListings();
             totalCreated += result.getCreatedListings();
         }
@@ -102,7 +111,7 @@ public class AuctionHouseBotService {
         if (Config.auctionHousesShared) {
             BigStore sharedStore = World.world.getHdv(SHARED_AH_MAP_ID);
             if (sharedStore == null) {
-                Main.logger.warn("Shared auction house map {} not found. Skipping AH bot refresh.", SHARED_AH_MAP_ID);
+                Main.logger.warn("Shared auction house map " + SHARED_AH_MAP_ID + " not found. Skipping AH bot refresh.");
                 return Collections.emptyList();
             }
             return Collections.singletonList(sharedStore);
@@ -117,32 +126,55 @@ public class AuctionHouseBotService {
     }
 
     private RefreshResult refreshStore(BigStore store, List<AhBotData.AhBotEntry> entries) {
-        long cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1);
-        int removed = store.removeBotListingsOlderThan(cutoff, BOT_OWNER_ID);
+        int removed = 0;
         int created = 0;
 
         for (AhBotData.AhBotEntry entry : entries) {
             if (entry.getAveragePrice() <= 0) {
+                Main.logger.debug("Skipping template " + entry.getTemplateId() + " due to non-positive average price " + entry.getAveragePrice() + ".");
                 continue;
             }
 
             ObjectTemplate template = World.world.getObjTemplate(entry.getTemplateId());
             if (template == null) {
+                Main.logger.warn("Template " + entry.getTemplateId() + " referenced by AH bot does not exist. Skipping.");
                 continue;
             }
 
             for (BigStoreListingLotSize lotSize : BigStoreListingLotSize.values()) {
-                double chance = clampAhbotChance(getAhbotChance(lotSize));
-                if (chance <= 0D) {
+                double baseChance = clampAhbotChance(getAhbotChance(lotSize));
+                if (baseChance <= 0D) {
+                    Main.logger.debug("Chance is zero for template " + entry.getTemplateId() + " lot " + lotSize + ". Skipping.");
                     continue;
                 }
 
-                if (chance < 1D && ThreadLocalRandom.current().nextDouble() >= chance) {
+                int existingListings = store.countListingsForTemplate(entry.getTemplateId(), lotSize, BOT_OWNER_IDS);
+                int softCap = getSoftCap(lotSize);
+                int hardCap = getHardCap(lotSize);
+                double throttle = computeThrottle(existingListings, softCap, hardCap);
+                double effectiveChance = clampAhbotChance(baseChance * throttle);
+
+                Main.logger.debug("AH bot throttle for template " + entry.getTemplateId() + " lot " + lotSize
+                        + ": existing=" + existingListings
+                        + ", softCap=" + softCap
+                        + ", hardCap=" + hardCap
+                        + ", baseChance=" + baseChance
+                        + ", throttle=" + throttle
+                        + ", effectiveChance=" + effectiveChance + ".");
+
+                if (effectiveChance <= 0D) {
+                    Main.logger.debug("Effective chance is zero after throttle for template " + entry.getTemplateId() + " lot " + lotSize + ". Skipping.");
+                    continue;
+                }
+
+                if (effectiveChance < 1D && ThreadLocalRandom.current().nextDouble() >= effectiveChance) {
+                    Main.logger.trace("Random roll prevented listing for template " + entry.getTemplateId() + " lot " + lotSize + ".");
                     continue;
                 }
 
                 GameObject item = template.createNewItem(lotSize.amount, false);
                 if (item == null) {
+                    Main.logger.warn("Failed to create game object for template " + entry.getTemplateId() + " lot " + lotSize + ".");
                     continue;
                 }
 
@@ -151,14 +183,17 @@ public class AuctionHouseBotService {
                 long price = Math.round(entry.getAveragePrice() * Config.ahbotPriceRate * lotSize.amount);
                 if (price <= 0 || price > Integer.MAX_VALUE) {
                     World.world.removeGameObject(item.getGuid());
+                    Main.logger.warn("Calculated price " + price + " out of range for template " + entry.getTemplateId() + " lot " + lotSize + ".");
                     continue;
                 }
 
                 BigStoreListing listing = new BigStoreListing((int) price, (byte) lotSize.value, BOT_OWNER_ID, item);
                 if (store.addEntry(listing)) {
+                    Main.logger.debug("Added AH bot listing for template " + entry.getTemplateId() + " lot " + lotSize + " at price " + price + " in store " + store.getHdvId() + ".");
                     created++;
                 } else {
                     World.world.removeGameObject(item.getGuid());
+                    Main.logger.warn("Failed to add AH bot listing for template " + entry.getTemplateId() + " lot " + lotSize + " in store " + store.getHdvId() + ".");
                 }
             }
         }
@@ -177,6 +212,47 @@ public class AuctionHouseBotService {
             default:
                 return 0D;
         }
+    }
+
+    private int getSoftCap(BigStoreListingLotSize lotSize) {
+        switch (lotSize) {
+            case SingleItem:
+                return Config.ahbotStackSoftCapSingle;
+            case TenItems:
+                return Config.ahbotStackSoftCapTen;
+            case HundredItems:
+                return Config.ahbotStackSoftCapHundred;
+            default:
+                return Integer.MAX_VALUE;
+        }
+    }
+
+    private int getHardCap(BigStoreListingLotSize lotSize) {
+        switch (lotSize) {
+            case SingleItem:
+                return Config.ahbotStackHardCapSingle;
+            case TenItems:
+                return Config.ahbotStackHardCapTen;
+            case HundredItems:
+                return Config.ahbotStackHardCapHundred;
+            default:
+                return Integer.MAX_VALUE;
+        }
+    }
+
+    private double computeThrottle(int existing, int softCap, int hardCap) {
+        if (hardCap <= softCap) {
+            return existing >= hardCap ? 0D : 1D;
+        }
+        if (existing <= softCap) {
+            return 1D;
+        }
+        if (existing >= hardCap) {
+            return 0D;
+        }
+        double range = hardCap - softCap;
+        double remaining = hardCap - existing;
+        return remaining / range;
     }
 
     private double clampAhbotChance(double chance) {

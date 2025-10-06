@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS `ahbot_bbs` (
+    `templateId` INT NOT NULL,
+    `score` INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (`templateId`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
