@@ -9,6 +9,7 @@ import org.starloco.locos.bot.BotManager;
 import org.starloco.locos.entity.map.House;
 import org.starloco.locos.entity.map.MountPark;
 import org.starloco.locos.entity.map.Trunk;
+import org.starloco.locos.client.other.EquipmentPreset;
 import org.starloco.locos.client.other.Party;
 import org.starloco.locos.client.other.Stalk;
 import org.starloco.locos.client.other.Stats;
@@ -73,6 +74,7 @@ import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.Map.Entry;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
@@ -152,6 +154,7 @@ public class Player implements Scripted<SPlayer>, Actor {
     private int duelId = -1;
     private Map<Integer, SpellEffect> buffs = new HashMap<>();
     private final Map<Integer, GameObject> objects = new HashMap<>();
+    private final Map<Integer, EquipmentPreset> equipmentPresets = new ConcurrentHashMap<>();
     private Set<Integer> unlockedMaps = new HashSet<>();
     private int tilemanCredits;
     private long tilemanCreditXp;
@@ -1943,6 +1946,7 @@ public class Player implements Scripted<SPlayer>, Actor {
             SocketManager.GAME_SEND_gS_PACKET(this, _guildMember);
         SocketManager.GAME_SEND_ZONE_ALLIGN_STATUT(client);
         sendItemShortcuts();
+        SocketManager.GAME_SEND_KS_PACKET(client);
         SocketManager.GAME_SEND_EMOTE_LIST(this, getCompiledEmote(this.emotes));
         SocketManager.GAME_SEND_RESTRICTIONS(client);
         SocketManager.GAME_SEND_Ow_PACKET(this);
@@ -5924,6 +5928,71 @@ public class Player implements Scripted<SPlayer>, Actor {
 
     public GameClient getGameClient() {
         return this.getAccount() != null ? this.getAccount().getGameClient() : null;
+    }
+
+    public void loadEquipmentPresets(Collection<EquipmentPreset> presets) {
+        this.equipmentPresets.clear();
+        if (presets == null) {
+            return;
+        }
+        for (EquipmentPreset preset : presets) {
+            if (preset != null) {
+                this.equipmentPresets.put(preset.getSlotId(), preset);
+            }
+        }
+    }
+
+    public EquipmentPreset getEquipmentPreset(int slotId) {
+        return this.equipmentPresets.get(slotId);
+    }
+
+    public Collection<EquipmentPreset> getEquipmentPresets() {
+        return this.equipmentPresets.values();
+    }
+
+    public void setEquipmentPreset(EquipmentPreset preset) {
+        if (preset == null) {
+            return;
+        }
+        this.equipmentPresets.put(preset.getSlotId(), preset);
+    }
+
+    public void removeEquipmentPreset(int slotId) {
+        this.equipmentPresets.remove(slotId);
+    }
+
+    public String encodeEquipmentPresets() {
+        return this.equipmentPresets.values().stream()
+                .sorted(Comparator.comparingInt(EquipmentPreset::getSlotId))
+                .map(EquipmentPreset::encode)
+                .collect(Collectors.joining("*"));
+    }
+
+    public LinkedHashMap<Integer, Integer> buildEquipmentPresetSnapshot() {
+        LinkedHashMap<Integer, Integer> ordered = new LinkedHashMap<>();
+        LinkedHashMap<Integer, Integer> conditioned = new LinkedHashMap<>();
+
+        for (int position : EquipmentPreset.EQUIPMENT_POSITIONS) {
+            GameObject object = this.getObjetByPos(position);
+            if (object == null) {
+                continue;
+            }
+            if (object.isAttach()) {
+                continue;
+            }
+            int guid = object.getGuid();
+            if (guid <= 0) {
+                continue;
+            }
+            if (object.getTemplate().getConditions().isEmpty()) {
+                ordered.put(position, guid);
+            } else {
+                conditioned.put(position, guid);
+            }
+        }
+
+        conditioned.forEach(ordered::put);
+        return ordered;
     }
 
     public void send(String packet) {

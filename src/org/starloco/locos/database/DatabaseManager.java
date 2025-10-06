@@ -78,6 +78,7 @@ public class DatabaseManager {
         this.daos.add(new ObvijevanData(this.login));
         this.daos.add(new PetData(this.login));
         this.daos.add(new UnlockedMapData(this.login));
+        this.daos.add(new PlayerPresetData(this.login));
         //endregion
 
         //region game data

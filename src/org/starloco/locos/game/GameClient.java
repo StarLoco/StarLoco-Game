@@ -32,6 +32,7 @@ import org.starloco.locos.area.map.GameMap;
 import org.starloco.locos.auction.AuctionManager;
 import org.starloco.locos.client.Account;
 import org.starloco.locos.client.Player;
+import org.starloco.locos.client.other.EquipmentPreset;
 import org.starloco.locos.client.other.Party;
 import org.starloco.locos.command.CommandAdmin;
 import org.starloco.locos.command.CommandPlayer;
@@ -236,10 +237,13 @@ public class GameClient {
             case 'W':
                 parseWaypointPacket(packet);
                 break;
+            case 'x':
+                parseEquipmentPresetPacket(packet);
+                break;
             default:
                 if(this.player != null)
                     if(this.player.isChangeName())
-                        this.changeName(packet);                
+                        this.changeName(packet);
                 break;
         }
     }
@@ -6143,6 +6147,174 @@ public class GameClient {
             case 'r':
                 setItemShortcut(packet.substring(2));
         }
+    }
+
+    private void parseEquipmentPresetPacket(String packet) {
+        if (this.player == null || packet.length() < 2) {
+            return;
+        }
+        char action = packet.charAt(1);
+        String data = packet.length() > 2 ? packet.substring(2) : "";
+        switch (action) {
+            case 'E':
+                handlePresetMetadata(data);
+                break;
+            case 'D':
+                handlePresetDelete(data);
+                break;
+            case 'S':
+                handlePresetSave(data);
+                break;
+            case 'L':
+                handlePresetLoad(data);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void handlePresetMetadata(String data) {
+        if (this.player == null) {
+            return;
+        }
+        data = sanitizePresetPayload(data);
+        String[] parts = data.split("\\|", 3);
+        if (parts.length < 3) {
+            return;
+        }
+        try {
+            int slotId = Integer.parseInt(parts[0]);
+            int iconId = Integer.parseInt(parts[1]);
+            String name = sanitizePresetName(parts[2]);
+
+            EquipmentPreset preset = this.player.getEquipmentPreset(slotId);
+            if (preset == null) {
+                preset = new EquipmentPreset(slotId, iconId, name);
+            } else {
+                preset.setIconId(iconId);
+                preset.setName(name);
+            }
+
+            this.player.setEquipmentPreset(preset);
+            DatabaseManager.get(PlayerPresetData.class).savePreset(this.player, preset);
+            SocketManager.GAME_SEND_XC_PACKET(this, preset);
+        } catch (NumberFormatException ignored) {
+        }
+    }
+
+    private void handlePresetDelete(String data) {
+        if (this.player == null) {
+            return;
+        }
+        try {
+            int slotId = Integer.parseInt(sanitizePresetPayload(data));
+            this.player.removeEquipmentPreset(slotId);
+            DatabaseManager.get(PlayerPresetData.class).deletePreset(this.player, slotId);
+            SocketManager.GAME_SEND_XC_PACKET(this, EquipmentPreset.empty(slotId));
+        } catch (NumberFormatException ignored) {
+        }
+    }
+
+    private void handlePresetSave(String data) {
+        if (!canModifyEquipmentPresets()) {
+            return;
+        }
+        try {
+            int slotId = Integer.parseInt(sanitizePresetPayload(data));
+            EquipmentPreset preset = this.player.getEquipmentPreset(slotId);
+            if (preset == null) {
+                preset = new EquipmentPreset(slotId, 0, "");
+            }
+            preset.setItems(this.player.buildEquipmentPresetSnapshot());
+            this.player.setEquipmentPreset(preset);
+            DatabaseManager.get(PlayerPresetData.class).savePreset(this.player, preset);
+            SocketManager.GAME_SEND_XC_PACKET(this, preset);
+        } catch (NumberFormatException ignored) {
+        }
+    }
+
+    private void handlePresetLoad(String data) {
+        if (!canModifyEquipmentPresets()) {
+            return;
+        }
+        try {
+            int slotId = Integer.parseInt(sanitizePresetPayload(data));
+            EquipmentPreset preset = this.player.getEquipmentPreset(slotId);
+            if (preset == null || preset.isEmpty()) {
+                return;
+            }
+            if (this.player.getFight() != null && this.player.getFight().getState() > Constant.FIGHT_STATE_PLACE) {
+                return;
+            }
+            applyEquipmentPreset(preset);
+        } catch (NumberFormatException ignored) {
+        }
+    }
+
+    private boolean canModifyEquipmentPresets() {
+        return this.player != null && this.player.getExchangeAction() == null && !this.player.isAway();
+    }
+
+    private void applyEquipmentPreset(EquipmentPreset preset) {
+        List<String> unequipCommands = new ArrayList<>();
+        for (int position : EquipmentPreset.EQUIPMENT_POSITIONS) {
+            GameObject current = this.player.getObjetByPos(position);
+            if (current == null) {
+                continue;
+            }
+            Integer targetGuid = preset.getItems().get(position);
+            if (targetGuid != null && current.getGuid() == targetGuid) {
+                continue;
+            }
+            unequipCommands.add("OM" + current.getGuid() + "|" + Constant.ITEM_POS_NO_EQUIPED);
+        }
+
+        boolean missingItem = false;
+        List<String> equipCommands = new ArrayList<>();
+        for (Map.Entry<Integer, Integer> entry : preset.getItems().entrySet()) {
+            int position = entry.getKey();
+            int guid = entry.getValue();
+            GameObject object = this.player.getItems().get(guid);
+            if (object == null) {
+                missingItem = true;
+                continue;
+            }
+            if (object.getPosition() == position) {
+                continue;
+            }
+            equipCommands.add("OM" + guid + "|" + position);
+        }
+
+        unequipCommands.forEach(this::movementObject);
+        equipCommands.forEach(this::movementObject);
+
+        if (missingItem) {
+            SocketManager.GAME_SEND_MESSAGE(this.player, "Some preset items could not be found.");
+        }
+    }
+
+    private String sanitizePresetName(String name) {
+        if (name == null) {
+            return "";
+        }
+        String cleaned = name.replace('|', ' ').replace('*', ' ')
+                .replace('\r', ' ').replace('\n', ' ');
+        cleaned = cleaned.trim();
+        if (cleaned.length() > 20) {
+            cleaned = cleaned.substring(0, 20);
+        }
+        return cleaned;
+    }
+
+    private String sanitizePresetPayload(String data) {
+        if (data == null) {
+            return "";
+        }
+        int newline = data.indexOf((char) 0x0A);
+        if (newline >= 0) {
+            data = data.substring(0, newline);
+        }
+        return data.trim();
     }
 
     private void destroyObject(String packet) {

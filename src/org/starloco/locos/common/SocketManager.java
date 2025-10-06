@@ -8,6 +8,7 @@ import org.starloco.locos.area.map.MapData;
 import org.starloco.locos.entity.map.MountPark;
 import org.starloco.locos.entity.map.Trunk;
 import org.starloco.locos.client.Player;
+import org.starloco.locos.client.other.EquipmentPreset;
 import org.starloco.locos.client.other.Party;
 import org.starloco.locos.database.data.game.ExperienceTables;
 import org.starloco.locos.database.data.game.SaleOffer;
@@ -113,6 +114,29 @@ public class SocketManager {
     public static void GAME_SEND_PERSO_SELECTION_FAILED(GameClient out) {
         String packet = "ASE";
         send(out, packet);
+    }
+
+    public static void GAME_SEND_KS_PACKET(GameClient out) {
+        if (out == null || out.getPlayer() == null) {
+            return;
+        }
+        String data = out.getPlayer().encodeEquipmentPresets();
+        send(out, "ks" + data);
+    }
+
+    public static void GAME_SEND_XC_PACKET(GameClient out, EquipmentPreset preset) {
+        if (out == null) {
+            return;
+        }
+        String payload = preset != null ? preset.encode() : "";
+        send(out, "xC" + payload);
+    }
+
+    public static void GAME_SEND_XC_PACKET(Player player, EquipmentPreset preset) {
+        if (player == null) {
+            return;
+        }
+        GAME_SEND_XC_PACKET(player.getGameClient(), preset);
     }
 
     public static void GAME_SEND_STATS_PACKET(Player perso) {

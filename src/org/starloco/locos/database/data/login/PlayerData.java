@@ -67,6 +67,8 @@ public class PlayerData extends FunctionDAO<Player> {
 
             player.setUnlockedMaps(DatabaseManager.get(UnlockedMapData.class).getMaps(player.getId()));
 
+            player.loadEquipmentPresets(DatabaseManager.get(PlayerPresetData.class).getPresets(player.getId()));
+
             DatabaseManager.get(QuestProgressData.class).load(player.getId());
 
             // Find player's guild
@@ -151,6 +153,7 @@ public class PlayerData extends FunctionDAO<Player> {
                     dao.delete(World.world.getGameObject(Integer.parseInt(id)));
             if (entity.getMount() != null)
                 ((MountData) DatabaseManager.get(MountData.class)).update(entity.getMount());
+            DatabaseManager.get(PlayerPresetData.class).deleteAll(entity.getId());
         } catch (SQLException e) {
             super.sendError(e);
         } finally {
