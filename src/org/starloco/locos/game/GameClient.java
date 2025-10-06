@@ -1,6 +1,8 @@
 package org.starloco.locos.game;
 
 import java.net.InetSocketAddress;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -83,6 +85,7 @@ import org.starloco.locos.util.generator.NameGenerator;
 public class GameClient {
 
     private static final int BREAKING_OBJECT_MAX_SLOTS = 100;
+    private static final List<Integer> GIFT_ATTACH_OBJECTS = Arrays.asList(26001, 26002, 26003, 26004, 26005);
 
     private final IoSession session;
     private Account account;
@@ -90,6 +93,8 @@ public class GameClient {
     private boolean walk = false;
     private AdminUser adminUser;
     private LangEnum language = LangEnum.ENGLISH;
+    private final Map<Integer, Deque<GiftRecord>> pendingGifts = new LinkedHashMap<>();
+    private final List<GiftRecord> giftStack = new ArrayList<>();
     private final Map<Integer, GameAction> actions = new HashMap<>();
     public long timeLastTradeMsg = 0, timeLastRecrutmentMsg = 0, timeLastAlignMsg = 0, timeLastChatMsg = 0, timeLastIncarnamMsg = 0, timeLastTaverne, lastPacketTime = 0, action = 0;
 
@@ -630,99 +635,216 @@ public class GameClient {
     }
 
     private void getGifts(String packet) {
-        for(LangEnum lang : LangEnum.values()) {
+        for (LangEnum lang : LangEnum.values()) {
             if (lang.getFlag().equals(packet.toLowerCase())) {
                 this.language = lang;
                 break;
             }
         }
-        if(this.language == null) this.language = LangEnum.ENGLISH;
+        if (this.language == null) {
+            this.language = LangEnum.ENGLISH;
+        }
 
-        String gifts = DatabaseManager.get(GiftData.class).load(this.account.getId()).second;
-        if (gifts == null)
+        Pair<Account, String> data = DatabaseManager.get(GiftData.class).load(this.account.getId());
+        String rawGifts = data.getSecond();
+        this.pendingGifts.clear();
+        this.giftStack.clear();
+
+        if (rawGifts == null || rawGifts.isEmpty()) {
             return;
-        if (!gifts.isEmpty()) {
-            String data = "";
-            int item = -1;
-            for (String object : gifts.split(";")) {
-                if(object.isEmpty()) continue;
-                int id = Integer.parseInt(object.split(",")[0]), qua = Integer.parseInt(object.split(",")[1]);
-                ObjectTemplate template = World.world.getObjTemplate(id);
-                if(template != null) {
-                    if (data.isEmpty()) {
-                        data = "1~" + Integer.toString(id, 16) + "~" + Integer.toString(qua, 16) + "~~" + template.getStrTemplate();
-                    } else {
-                        data += ";1~" + Integer.toString(id, 16) + "~" + Integer.toString(qua, 16) + "~~" + template.getStrTemplate();
-                    }
-                    if (item == -1) item = id;
-                } else {
-                    System.err.println("ERROR BOUTIQUE TEMPLATE OBJECT NOT FOUND : " + id);
-                }
+        }
+
+        List<StoredGift> storedGifts = parseStoredGifts(rawGifts);
+        for (StoredGift storedGift : storedGifts) {
+            ObjectTemplate template = World.world.getObjTemplate(storedGift.templateId);
+            if (template == null) {
+                System.err.println("ERROR GIFT TEMPLATE OBJECT NOT FOUND : " + storedGift.templateId);
+                continue;
             }
-            SocketManager.GAME_SEND_Ag_PACKET(this, item, data);
+
+            GiftRecord record = new GiftRecord(storedGift.templateId, storedGift, template);
+            this.pendingGifts.computeIfAbsent(record.giftId, id -> new ArrayDeque<>()).addLast(record);
+            this.giftStack.add(record);
+
+            SocketManager.GAME_SEND_Ag_PACKET(this, buildGiftPayload(record));
         }
     }
 
     private void attributeGiftToCharacter(String packet) {
         String[] infos = packet.split("\\|");
-
-        int template = Integer.parseInt(infos[0]);
-        Player player = World.world.getPlayer(Integer.parseInt(infos[1]));
-
-        if (player == null)
+        if (infos.length < 2) {
+            SocketManager.send(this, "AGE");
             return;
+        }
 
-        String gifts = DatabaseManager.get(GiftData.class).load(this.account.getId()).getSecond();
-
-        if (gifts.isEmpty())
+        int giftId;
+        int characterId;
+        try {
+            giftId = Integer.parseInt(infos[0]);
+            characterId = Integer.parseInt(infos[1]);
+        } catch (NumberFormatException e) {
+            SocketManager.send(this, "AGE");
             return;
+        }
 
-        for (String data : gifts.split(";")) {
-            if(data.isEmpty()) continue;
-            String[] split = data.split(",");
-            int id = Integer.parseInt(split[0]);
+        Player player = this.account.getPlayers().get(characterId);
+        if (player == null) {
+            player = World.world.getPlayer(characterId);
+        }
+        if (player == null || player.getAccount() == null || player.getAccount().getId() != this.account.getId()) {
+            SocketManager.send(this, "AGE");
+            return;
+        }
 
-            if (id == template) {
-                int qua = Integer.parseInt(split[1]), jp = Integer.parseInt(split[2]);
-                GameObject obj;
+        Deque<GiftRecord> queue = this.pendingGifts.get(giftId);
+        if (queue == null || queue.isEmpty()) {
+            SocketManager.send(this, "AGE");
+            return;
+        }
 
-                List<Integer> objNeedAttach = Arrays.asList(26001, 26002, 26003, 26004, 26005);
-                if (qua == 1) {
-                    obj = World.world.getObjTemplate(template).createNewItem(qua, (jp == 1));
-                    if (objNeedAttach.contains(obj.getTemplate().getId()))
-                        obj.attachToPlayer(player);
-                    if (player.addItem(obj, true, false))
-                        World.world.addGameObject(obj);
-                    if(obj.getTemplate().getType() == Constant.ITEM_TYPE_CERTIF_MONTURE)
-                        obj.setMountStats(player, null, true).setToMax();
-                    String str1 = id + "," + qua + "," + jp, str2 = id + "," + qua + "," + jp + ";", str3 = ";" + id + "," + qua + "," + jp;
-
-                    gifts = gifts.replace(str2, "").replace(str3, "").replace(str1, "");
-                } else {
-                    obj = World.world.getObjTemplate(template).createNewItem(1, (jp == 1));
-                    if (objNeedAttach.contains(obj.getTemplate().getId()))
-                        obj.attachToPlayer(player);
-                    if (player.addItem(obj, true, false))
-                        World.world.addGameObject(obj);
-                    if(obj.getTemplate().getType() == Constant.ITEM_TYPE_CERTIF_MONTURE)
-                        obj.setMountStats(player, null, true).setToMax();
-
-                    String str1 = id + "," + qua + "," + jp, str2 = id + "," + qua + "," + jp + ";", str3 = ";" + id + "," + qua + "," + jp;
-                    String cstr1 = id + "," + (qua - 1) + "," + jp, cstr2 = id + "," + (qua - 1) + "," + jp + ";", cstr3 = ";" + id + "," + (qua - 1) + "," + jp;
-
-                    gifts = gifts.replace(str2, cstr2).replace(str3, cstr3).replace(str1, cstr1);
-                }
-                DatabaseManager.get(GiftData.class).update(new Pair<>(this.account, gifts));
+        GiftRecord gift = queue.peekFirst();
+        int stackIndex = -1;
+        for (int i = 0; i < this.giftStack.size(); i++) {
+            if (this.giftStack.get(i) == gift) {
+                stackIndex = i;
+                break;
             }
         }
+        if (stackIndex == -1) {
+            SocketManager.send(this, "AGE");
+            return;
+        }
+
+        if (gift.quantity <= 0) {
+            SocketManager.send(this, "AGE");
+            return;
+        }
+
+        GameObject obj = gift.template.createNewItem(gift.quantity, gift.perfect == 1);
+        if (obj == null) {
+            SocketManager.send(this, "AGE");
+            return;
+        }
+
+        if (GIFT_ATTACH_OBJECTS.contains(obj.getTemplate().getId())) {
+            obj.attachToPlayer(player);
+        }
+        if (player.addItem(obj, true, false)) {
+            World.world.addGameObject(obj);
+        }
+        if (obj.getTemplate().getType() == Constant.ITEM_TYPE_CERTIF_MONTURE) {
+            obj.setMountStats(player, null, true).setToMax();
+        }
+
+        this.giftStack.remove(stackIndex);
+        queue.removeFirst();
+        if (queue.isEmpty()) {
+            this.pendingGifts.remove(giftId);
+        }
+
+        String updated = serializeStoredGifts(this.giftStack);
+        DatabaseManager.get(GiftData.class).update(new Pair<>(this.account, updated));
 
         DatabaseManager.get(PlayerData.class).update(player);
 
-        if (gifts.isEmpty())
-            player.send("AG");
-        else {
-            this.getGifts("");
-            player.send("AG");
+        SocketManager.send(this, "AG");
+    }
+
+    private List<StoredGift> parseStoredGifts(String rawGifts) {
+        List<StoredGift> gifts = new ArrayList<>();
+        if (rawGifts == null || rawGifts.isEmpty()) {
+            return gifts;
+        }
+
+        for (String data : rawGifts.split(";")) {
+            if (data.isEmpty()) {
+                continue;
+            }
+            String[] parts = data.split(",");
+            if (parts.length < 3) {
+                continue;
+            }
+            try {
+                int templateId = Integer.parseInt(parts[0]);
+                int quantity = Integer.parseInt(parts[1]);
+                int perfect = Integer.parseInt(parts[2]);
+                gifts.add(new StoredGift(templateId, quantity, perfect));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+
+        return gifts;
+    }
+
+    private String serializeStoredGifts(List<? extends StoredGift> gifts) {
+        StringBuilder builder = new StringBuilder();
+        for (StoredGift gift : gifts) {
+            if (builder.length() > 0) {
+                builder.append(';');
+            }
+            builder.append(gift.serialize());
+        }
+        return builder.toString();
+    }
+
+    private String buildGiftPayload(GiftRecord gift) {
+        String templateName = gift.template.getName();
+        if (templateName == null || templateName.isEmpty()) {
+            templateName = "item";
+        }
+        String title = templateName;
+        String description = "Contains " + gift.quantity + " " + templateName;
+        String gfxUrl = "";
+        String itemDescriptor = buildItemDescriptor(gift);
+
+        return 1 + "|" + gift.giftId + "|" + percentEncode(title) + "|" + percentEncode(description)
+                + "|" + percentEncode(gfxUrl) + "|-1|" + itemDescriptor;
+    }
+
+    private String buildItemDescriptor(GiftRecord gift) {
+        StringBuilder builder = new StringBuilder();
+        builder.append(Integer.toString(gift.template.getId(), 16)).append('~');
+        builder.append(Integer.toString(gift.giftId, 16)).append('~');
+        builder.append(Integer.toString(gift.quantity, 16)).append('~');
+        builder.append("-1~");
+        String effects = gift.template.getStrTemplate();
+        if (effects != null) {
+            builder.append(effects);
+        }
+        return builder.toString();
+    }
+
+    private String percentEncode(String value) {
+        if (value == null) {
+            return "";
+        }
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    private static class StoredGift {
+        protected final int templateId;
+        protected final int quantity;
+        protected final int perfect;
+
+        private StoredGift(int templateId, int quantity, int perfect) {
+            this.templateId = templateId;
+            this.quantity = quantity;
+            this.perfect = perfect;
+        }
+
+        private String serialize() {
+            return this.templateId + "," + this.quantity + "," + this.perfect;
+        }
+    }
+
+    private static class GiftRecord extends StoredGift {
+        private final int giftId;
+        private final ObjectTemplate template;
+
+        private GiftRecord(int giftId, StoredGift storedGift, ObjectTemplate template) {
+            super(storedGift.templateId, storedGift.quantity, storedGift.perfect);
+            this.giftId = giftId;
+            this.template = template;
         }
     }
 

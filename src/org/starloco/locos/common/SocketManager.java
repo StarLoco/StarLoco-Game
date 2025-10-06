@@ -1984,13 +1984,8 @@ public class SocketManager {
         }
     }
 
-    public static void GAME_SEND_Ag_PACKET(GameClient out, int idObjet, String codObjet) {
-        String packet = "Ag1|"
-                + idObjet
-                + "|Cadeau Dofus| Voilà un joli cadeau pour vous ! "
-                + "Un jeune aventurier comme vous sera sans servir de la meilleur façon ! "
-                + "Bonne continuation avec ceci ! |DOFUS|" + codObjet;
-        send(out, packet);
+    public static void GAME_SEND_Ag_PACKET(GameClient out, String payload) {
+        send(out, "Ag" + payload);
     }
 
     public static void SEND_Ej_LIVRE(Player pj, String str) {
