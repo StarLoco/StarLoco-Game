@@ -163,6 +163,7 @@ public class Player implements Scripted<SPlayer>, Actor {
     private final Map<Integer, Integer> tilemanTeleportMarkers = new HashMap<>();
     private int nextTilemanMarkerId = -200000000;
     private boolean botControlled;
+    private boolean oneWindow;
     private String botAiProfile = "";
     private static final int TILEMAN_MARKER_TEMPLATE_ID = 9999;
     private static final int TILEMAN_LOCKED_MARKER_TEMPLATE_ID = 10000;
@@ -1064,6 +1065,14 @@ public class Player implements Scripted<SPlayer>, Actor {
 
     public void setParty(Party party) {
         this.party = party;
+    }
+
+    public boolean isOneWindow() {
+        return oneWindow;
+    }
+
+    public void setOneWindow(boolean oneWindow) {
+        this.oneWindow = oneWindow;
     }
 
     public String encodeSpellsToDB() {

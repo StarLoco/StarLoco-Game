@@ -52,6 +52,8 @@ public class CommandPlayer {
                 return commandZoneBonus(player);
             }else if (command(msg, "master") || command(msg, "maitre") || command(msg, "maître") || command(msg, "maestro")) {
                 return commandMaster(player, msg);
+            } else if (command(msg, "window")) {
+                return commandWindow(player);
             } else if (command(msg, "followmap")) {
                 return commandFollowMap(player);
             } else if (command(msg, "pass")) {
@@ -433,6 +435,40 @@ public class CommandPlayer {
             Logging.getInstance().write("CommandMaster", "Target '" + target.getName() + "' notified of master status");
             return true;
         }
+    }
+
+    private static boolean commandWindow(Player player) {
+        Logging.getInstance().write("CommandWindow", "Player '" + player.getName() + "' invoked .window command");
+
+        if (player.getFight() != null) {
+            player.sendMessage("Vous ne pouvez pas utiliser la commande .window pendant un combat.");
+            Logging.getInstance().write("CommandWindow", "Command rejected: player is currently in fight");
+            return true;
+        }
+
+        Party party = player.getParty();
+        if (party == null || party.getMaster() == null || party.getMaster().getId() != player.getId()) {
+            player.sendMessage("Vous devez être le maître du groupe pour utiliser la commande .window.");
+            Logging.getInstance().write("CommandWindow", "Command rejected: player is not the active party master");
+            return true;
+        }
+
+        boolean enabled = !player.isOneWindow();
+        player.setOneWindow(enabled);
+
+        if (enabled) {
+            party.setOneWindow(player);
+            player.sendMessage("Mode One Window activé.");
+            Logging.getInstance().write("CommandWindow", "One window mode enabled for party led by '" + player.getName() + "'");
+        } else {
+            if (party.getOneWindow() == player) {
+                party.setOneWindow(null);
+            }
+            player.sendMessage("Mode One Window désactivé.");
+            Logging.getInstance().write("CommandWindow", "One window mode disabled for party led by '" + player.getName() + "'");
+        }
+
+        return true;
     }
 
     private static boolean commandGroup(Player player) {

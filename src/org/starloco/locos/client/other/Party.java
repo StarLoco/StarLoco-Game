@@ -12,6 +12,7 @@ import java.util.List;
 public class Party {
 
     private Player chief, master;
+    private Player oneWindow;
     private final ArrayList<Player> players = new ArrayList<>();
     private final ArrayList<MasterOption> options = new ArrayList<>();
     private boolean followSameMap;
@@ -43,6 +44,7 @@ public class Party {
         if (master == null) {
             this.followSameMap = false;
             this.lastMasterMapId = -1;
+            this.oneWindow = null;
         } else {
             GameMap map = master.getCurMap();
             this.lastMasterMapId = map != null ? map.getId() : -1;
@@ -72,11 +74,16 @@ public class Party {
         player.follow = null;
         player.follower.clear();
         player.setParty(null);
+        player.setOneWindow(false);
         this.players.removeIf(player1 ->  player1.getId() == player.getId());
 
         for(Player member : this.players) {
             if(member.follow == player) member.follow = null;
             member.follower.remove(player.getId());
+        }
+
+        if (this.oneWindow == player) {
+            this.oneWindow = null;
         }
 
         if (this.players.size() == 1) {
@@ -168,6 +175,14 @@ public class Party {
 
     public void updateLastMasterMapId(int newMapId) {
         this.lastMasterMapId = newMapId;
+    }
+
+    public Player getOneWindow() {
+        return oneWindow;
+    }
+
+    public void setOneWindow(Player oneWindow) {
+        this.oneWindow = oneWindow;
     }
 
     public static class MasterOption {

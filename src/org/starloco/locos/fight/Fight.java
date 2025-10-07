@@ -1314,6 +1314,11 @@ public class Fight {
         if (playerCaster == null)
             return;
 
+        releaseOneWindowDelegate(playerCaster, "One Window : " + playerCaster.getName() + " a quitté le combat.");
+        if (playerCaster.isOneWindow()) {
+            resetOneWindowMaster(playerCaster, "One Window : fermeture automatique suite à votre départ.");
+        }
+
         final Fighter caster = this.getFighterByPerso(playerCaster), target = playerTarget != null ? this.getFighterByPerso(playerTarget) : null;
 
         if (caster != null) {
@@ -1392,6 +1397,11 @@ public class Fight {
                                     target.getCell().removeFighter(target);
                                     this.team1.remove(target.getId());
                                     SocketManager.GAME_SEND_REMOVE_IN_TEAM_PACKET_TO_MAP(getMapOld(), this.init1.getId(), target);
+                                }
+
+                                Player kicked = target.getPlayer();
+                                if (kicked != null) {
+                                    releaseOneWindowDelegate(kicked, "One Window : " + kicked.getName() + " a été retiré du combat.");
                                 }
                             }
                             //endregion
@@ -1846,8 +1856,10 @@ public class Fight {
                 return;
             }
         }
-        if (current.getPlayer() != null)
+        if (current.getPlayer() != null) {
             SocketManager.GAME_SEND_STATS_PACKET(current.getPlayer());
+            handleOneWindowTurn(current);
+        }
 
         if (current.hasBuff(Constant.EFFECT_PASS_TURN) || current.getBuff(149) != null && current.getBuff(149).getSpell() == 197) {
             endTurn(false, current);
@@ -1920,6 +1932,198 @@ public class Fight {
         }
     }
 
+    private void handleOneWindowTurn(Fighter current) {
+        Player fighterPlayer = current.getPlayer();
+        if (fighterPlayer == null) {
+            return;
+        }
+
+        Party party = fighterPlayer.getParty();
+        if (party == null) {
+            return;
+        }
+
+        Player master = party.getMaster();
+        if (master == null || !master.isOneWindow() || !master.isOnline()) {
+            if (party.getOneWindow() != null) {
+                party.setOneWindow(null);
+            }
+            return;
+        }
+
+        Player previous = party.getOneWindow();
+        boolean masterIsFighter = master.getId() == fighterPlayer.getId();
+
+        if (master.getGameClient() != null) {
+            SocketManager.GAME_SEND_ASK_WINDOW(master.getGameClient(), fighterPlayer);
+        }
+
+        if (masterIsFighter) {
+            if (previous != null) {
+                SocketManager.GAME_SEND_MESSAGE(master, "One Window : retour sur votre personnage.", "008000");
+            }
+            party.setOneWindow(null);
+            master.send("kI" + fighterPlayer.getId());
+            SocketManager.GAME_SEND_STATS_PACKET_ONE_WINDOW(fighterPlayer, master);
+            SocketManager.GAME_SEND_SPELL_LIST_ONE_WINDOW(fighterPlayer, master);
+            mirrorOneWindowSpellState(current, master);
+        } else {
+            if (previous != fighterPlayer) {
+                SocketManager.GAME_SEND_MESSAGE(master, "One Window : contrôle de " + fighterPlayer.getName() + ".", "008000");
+            }
+            party.setOneWindow(fighterPlayer);
+            master.send("kI" + fighterPlayer.getId());
+            SocketManager.GAME_SEND_STATS_PACKET_ONE_WINDOW(fighterPlayer, master);
+            SocketManager.GAME_SEND_SPELL_LIST_ONE_WINDOW(fighterPlayer, master);
+            mirrorOneWindowSpellState(current, master);
+        }
+    }
+
+    private void mirrorOneWindowSpellState(Fighter fighter, Player recipient) {
+        if (recipient == null || !recipient.isOnline()) {
+            return;
+        }
+
+        Player fighterPlayer = fighter.getPlayer();
+        if (fighterPlayer == null) {
+            return;
+        }
+
+        GameCase cell = fighter.getCell();
+        int cellId = cell != null ? cell.getId() : -1;
+
+        for (SortStats spell : fighterPlayer.getSpells()) {
+            recipient.send("kM" + fighter.getId() + "," + spell.getSpellID() + "," + cellId + ",0");
+        }
+
+        for (LaunchedSpell launched : fighter.getLaunchedSorts()) {
+            recipient.send("kM" + fighter.getId() + "," + launched.getSpellId() + "," + cellId + "," + launched.getCooldown());
+        }
+    }
+
+    private void sendOneWindowFailure(Player actor, String imPacket) {
+        if (actor == null) {
+            return;
+        }
+
+        SocketManager.GAME_SEND_Im_PACKET(actor, imPacket);
+        mirrorOneWindowIm(actor, imPacket);
+    }
+
+    private void mirrorOneWindowIm(Player actor, String imPacket) {
+        Player master = getOneWindowMaster(actor);
+        if (master == null) {
+            return;
+        }
+
+        SocketManager.GAME_SEND_Im_PACKET(master, imPacket);
+    }
+
+    private void cancelOneWindowAction(Fighter fighter) {
+        setCurAction("");
+
+        if (fighter != null) {
+            Player actor = fighter.getPlayer();
+            if (actor != null && actor.getGameClient() != null) {
+                SocketManager.GAME_SEND_GA_PACKET(actor.getGameClient(), "", "0", "", "");
+            }
+            mirrorOneWindowCancellation(actor);
+        }
+    }
+
+    private void mirrorOneWindowCancellation(Player actor) {
+        Player master = getOneWindowMaster(actor);
+        if (master == null || master.getGameClient() == null) {
+            return;
+        }
+
+        SocketManager.GAME_SEND_GA_PACKET(master.getGameClient(), "", "0", "", "");
+    }
+
+    private boolean releaseOneWindowDelegate(Player delegate, String message) {
+        if (delegate == null) {
+            return false;
+        }
+
+        Party party = delegate.getParty();
+        if (party == null) {
+            return false;
+        }
+
+        if (party.getOneWindow() != delegate) {
+            return false;
+        }
+
+        party.setOneWindow(null);
+
+        Player master = party.getMaster();
+        if (master != null) {
+            resetOneWindowMaster(master, message);
+        }
+
+        return true;
+    }
+
+    private void resetOneWindowMaster(Player master, String message) {
+        if (master == null) {
+            return;
+        }
+
+        Party party = master.getParty();
+        if (party != null && party.getOneWindow() != null) {
+            party.setOneWindow(null);
+        }
+
+        if (!master.isOnline() || !master.isOneWindow()) {
+            return;
+        }
+
+        if (message != null && !message.isEmpty()) {
+            SocketManager.GAME_SEND_MESSAGE(master, message, "008000");
+        }
+
+        GameClient client = master.getGameClient();
+        if (client != null) {
+            SocketManager.GAME_SEND_ASK_WINDOW(client, master);
+        }
+
+        master.send("kI" + master.getId());
+        SocketManager.GAME_SEND_STATS_PACKET_ONE_WINDOW(master, master);
+        SocketManager.GAME_SEND_SPELL_LIST_ONE_WINDOW(master, master);
+
+        Fighter masterFighter = getFighterByPerso(master);
+        if (masterFighter != null) {
+            mirrorOneWindowSpellState(masterFighter, master);
+        }
+    }
+
+    private Player getOneWindowMaster(Player actor) {
+        if (actor == null || !actor.isOnline()) {
+            return null;
+        }
+
+        Party party = actor.getParty();
+        if (party == null) {
+            return null;
+        }
+
+        Player master = party.getMaster();
+        if (master == null || !master.isOnline() || !master.isOneWindow() || master.getId() == actor.getId()) {
+            return null;
+        }
+
+        if (party.getOneWindow() != actor) {
+            return null;
+        }
+
+        Fight masterFight = master.getFight();
+        if (masterFight == null || masterFight.getId() != getId()) {
+            return null;
+        }
+
+        return master;
+    }
+
     public synchronized void endTurn(boolean onAction, Fighter f) {
         final Fighter current = this.getFighterByGameOrder();
         if (current != null)
@@ -1950,6 +2154,11 @@ public class Fight {
             SocketManager.GAME_SEND_GAMETURNSTOP_PACKET_TO_FIGHT(this, 7, current.getId());
             current.setCanPlay(false);
             setCurAction("");
+
+            Player actor = current.getPlayer();
+            if (actor != null) {
+                releaseOneWindowDelegate(actor, "One Window : fin du tour de " + actor.getName() + ".");
+            }
 
             if (onAction) TimerWaiter.addNext(() -> this.newTurn(current), 2100);
             else this.newTurn(current);
@@ -2533,7 +2742,9 @@ public class Fight {
             int PACost = arme.getTemplate().getPACost();
 
             if (getCurFighterPa() < PACost) {
-                SocketManager.GAME_SEND_Im_PACKET(perso, "1170;" + getCurFighterPa() + "~" + PACost);
+                sendOneWindowFailure(perso, "1170;" + getCurFighterPa() + "~" + PACost);
+                setCurAction("");
+                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(this, 7, 305, perso.getId() + "", "");
                 return;
             }
 
@@ -2542,7 +2753,9 @@ public class Fight {
             int MinPO = arme.getTemplate().getPOmin();
 
             if (dist < MinPO || dist > MaxPO) {
-                SocketManager.GAME_SEND_Im_PACKET(perso, "1171;" + MinPO + "~" + MaxPO + "~" + dist);
+                sendOneWindowFailure(perso, "1171;" + MinPO + "~" + MaxPO + "~" + dist);
+                setCurAction("");
+                SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(this, 7, 305, perso.getId() + "", "");
                 return;
             }
 
@@ -2783,7 +2996,7 @@ public class Fight {
         if (spell == null) {
             if (player != null) {
                 SocketManager.GAME_SEND_GA_CLEAR_PACKET_TO_FIGHT(this, 7);
-                SocketManager.GAME_SEND_Im_PACKET(player, "1169");
+                sendOneWindowFailure(player, "1169");
                 SocketManager.GAME_SEND_GAF_PACKET_TO_FIGHT(this, 7, 0, player.getId());
             }
             return false;
@@ -2791,7 +3004,7 @@ public class Fight {
 
         if (current.getId() != caster.getId()) {
             if (player != null)
-                SocketManager.GAME_SEND_Im_PACKET(player, "1175");
+                sendOneWindowFailure(player, "1175");
             return false;
         }
 
@@ -2823,13 +3036,13 @@ public class Fight {
 
         if (getCurFighterPa() < usedPA) {
             if (player != null)
-                SocketManager.GAME_SEND_Im_PACKET(player, "1170;" + getCurFighterPa() + "~" + spell.getPACost());
+                sendOneWindowFailure(player, "1170;" + getCurFighterPa() + "~" + spell.getPACost());
             return false;
         }
 
         if (cell == null) {
             if (player != null)
-                SocketManager.GAME_SEND_Im_PACKET(player, "1172");
+                sendOneWindowFailure(player, "1172");
             return false;
         }
 
@@ -2837,12 +3050,12 @@ public class Fight {
             int modi = player.getValueOfClassObject(spell.getSpellID(), 288);
             boolean modif = modi == 1;
             if (spell.isLineLaunch() && !modif && !PathFinding.casesAreInSameLine(getMap(), casterCell, cell.getId(), 'z', 70)) {
-                SocketManager.GAME_SEND_Im_PACKET(player, "1173");
+                sendOneWindowFailure(player, "1173");
                 return false;
             }
         } else if (spell.isLineLaunch() && !PathFinding.casesAreInSameLine(getMap(), casterCell, cell.getId(), 'z', 70)) {
             if (player != null)
-                SocketManager.GAME_SEND_Im_PACKET(player, "1173");
+                sendOneWindowFailure(player, "1173");
             return false;
         }
 
@@ -2851,7 +3064,7 @@ public class Fight {
         if (spell.getSpellID() == 67) {
             if (!PathFinding.checkLoS(getMap(), PathFinding.GetCaseIDFromDirection(casterCell, dir, getMap(), true), cell.getId(), null, true)) {
                 if (player != null)
-                    SocketManager.GAME_SEND_Im_PACKET(player, "1174");
+                    sendOneWindowFailure(player, "1174");
                 return false;
             }
         }
@@ -2861,14 +3074,14 @@ public class Fight {
             int modi = player.getValueOfClassObject(spell.getSpellID(), 289);
             boolean modif = modi == 1;
             if (spell.hasLDV() && !Formulas.checkLos(this.getMap(), (short) casterCell, (short) cell.getId()) && !modif) {
-                SocketManager.GAME_SEND_Im_PACKET(player, "1174");
+                sendOneWindowFailure(player, "1174");
                 return false;
             }
         }
 
         if (!hasModification && spell.hasLDV() && !Formulas.checkLos(this.getMap(), (short) casterCell, (short) cell.getId())) {
             if (player != null)
-                SocketManager.GAME_SEND_Im_PACKET(player, "1174");
+                sendOneWindowFailure(player, "1174");
             return false;
         }
 
@@ -2899,7 +3112,7 @@ public class Fight {
             maxAlc = minAlc;
         if (dist < minAlc || dist > maxAlc) {
             if (player != null)
-                SocketManager.GAME_SEND_Im_PACKET(player, "1171;" + minAlc + "~" + maxAlc + "~" + dist);
+                sendOneWindowFailure(player, "1171;" + minAlc + "~" + maxAlc + "~" + dist);
             return false;
         }
 
@@ -3008,12 +3221,16 @@ public class Fight {
             return false;
 
         String path = GA.args;
-        if (path.equals(""))
+        if (path.equals("")) {
+            cancelOneWindowAction(fighter);
             return false;
+        }
         if (this.getOrderPlayingSize() <= getCurPlayer())
             return false;
-        if (current.getId() != fighter.getId() || this.getState() != Constant.FIGHT_STATE_ACTIVE)
+        if (current.getId() != fighter.getId() || this.getState() != Constant.FIGHT_STATE_ACTIVE) {
+            cancelOneWindowAction(fighter);
             return false;
+        }
 
         List<Fighter> targets = PathFinding.getEnemiesAround(fighter.getCell().getId(), getMap(), this);
         this.setCurAction("deplace");
@@ -3048,9 +3265,7 @@ public class Fight {
         String newPath = pathRef.get();
 
         if (nStep > getCurFighterPm() || nStep == -1000) {
-            if (fighter.getPlayer() != null)
-                SocketManager.GAME_SEND_GA_PACKET(fighter.getPlayer().getGameClient(), "", "0", "", "");
-            this.setCurAction("");
+            cancelOneWindowAction(fighter);
             return false;
         }
         setCurFighterPm(getCurFighterPm() - nStep);
@@ -3172,6 +3387,14 @@ public class Fight {
 
             if (!target.hasLeft()) {
                 deadList.add(target);
+            }
+
+            Player deadPlayer = target.getPlayer();
+            if (deadPlayer != null) {
+                boolean released = releaseOneWindowDelegate(deadPlayer, "One Window : " + deadPlayer.getName() + " est hors combat.");
+                if (!released && deadPlayer.isOneWindow()) {
+                    resetOneWindowMaster(deadPlayer, "One Window : fermeture automatique, vous n'êtes plus apte au combat.");
+                }
             }
             target.setIsDead(true);
             target.getCell().removeFighter(target);
@@ -4151,6 +4374,10 @@ public class Fight {
 
         player.afterFight = true;
 
+        if (player.isOneWindow()) {
+            resetOneWindowMaster(player, "One Window : combat terminé (victoire).");
+        }
+
         GameObject weapon = player.getObjetByPos(Constant.ITEM_POS_ARME);
         if (weapon != null) {
             if (weapon.getTxtStat().containsKey(Constant.STATS_RESIST)) {
@@ -4214,6 +4441,10 @@ public class Fight {
 
         if (player == null)
             return;
+
+        if (player.isOneWindow()) {
+            resetOneWindowMaster(player, "One Window : combat terminé (défaite).");
+        }
         if (player.getMorphMode() && player.donjon)
             player.unsetFullMorph();
 

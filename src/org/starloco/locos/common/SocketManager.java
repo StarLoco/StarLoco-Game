@@ -145,6 +145,15 @@ public class SocketManager {
         send(perso, packet);
     }
 
+    public static void GAME_SEND_STATS_PACKET_ONE_WINDOW(Player source, Player target) {
+        if (source == null || target == null) {
+            return;
+        }
+
+        String packet = source.getAsPacket();
+        send(target, packet);
+    }
+
     public static void GAME_SEND_Rx_PACKET(Player out) {
         String packet = "Rx" + out.getMountXpGive();
         send(out, packet);
@@ -181,6 +190,34 @@ public class SocketManager {
                 }
             }
             packet.append("ASK|").append(perso.getId()).append("|").append(perso.getName()).append("|");
+            packet.append(perso.getLevel()).append("|").append(perso.getMorphMode() ? -1 : perso.getClasse()).append("|").append(perso.getSexe());
+            packet.append("|").append(perso.getGfxId()).append("|").append((color1 == -1 ? "-1" : Integer.toHexString(color1)));
+            packet.append("|").append((color2 == -1 ? "-1" : Integer.toHexString(color2))).append("|");
+            packet.append((color3 == -1 ? "-1" : Integer.toHexString(color3))).append("|");
+            packet.append(perso.encodeItemASK());
+            send(out, packet.toString());
+        } catch (Exception e) {
+            e.printStackTrace();
+            System.out.println("Error occured : " + e.getMessage());
+        }
+    }
+
+    public static void GAME_SEND_ASK_WINDOW(GameClient out, Player perso) {
+        if (out == null || perso == null) {
+            return;
+        }
+
+        try {
+            StringBuilder packet = new StringBuilder();
+            int color1 = perso.getColor1(), color2 = perso.getColor2(), color3 = perso.getColor3();
+            if (perso.getObjetByPos(Constant.ITEM_POS_MALEDICTION) != null) {
+                if (perso.getObjetByPos(Constant.ITEM_POS_MALEDICTION).getTemplate().getId() == 10838) {
+                    color1 = 16342021;
+                    color2 = 16342021;
+                    color3 = 16342021;
+                }
+            }
+            packet.append("kO").append(perso.getId()).append("|").append(perso.getName()).append("|");
             packet.append(perso.getLevel()).append("|").append(perso.getMorphMode() ? -1 : perso.getClasse()).append("|").append(perso.getSexe());
             packet.append("|").append(perso.getGfxId()).append("|").append((color1 == -1 ? "-1" : Integer.toHexString(color1)));
             packet.append("|").append((color2 == -1 ? "-1" : Integer.toHexString(color2))).append("|");
@@ -888,6 +925,15 @@ public class SocketManager {
     public static void GAME_SEND_SPELL_LIST(Player perso) {
         String packet = "SL" + perso.encodeSpellListForSL();
         send(perso, packet);
+    }
+
+    public static void GAME_SEND_SPELL_LIST_ONE_WINDOW(Player source, Player target) {
+        if (source == null || target == null) {
+            return;
+        }
+
+        String packet = "SL" + source.encodeSpellListForSL();
+        send(target, packet);
     }
 
     public static void GAME_SEND_FIGHT_PLAYER_DIE_TO_FIGHT(Fight fight, int teams, int guid) {

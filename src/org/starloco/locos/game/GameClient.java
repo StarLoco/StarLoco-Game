@@ -4228,8 +4228,9 @@ public class GameClient {
                 readyFight(packet);
                 break;
             case 't':
-                if (this.player.getFight() != null)
+                if (!handleOneWindowPassTurn() && this.player.getFight() != null) {
                     this.player.getFight().playerPass(this.player);
+                }
                 break;
             default:
                 if(c == 1030) {
@@ -4514,6 +4515,9 @@ public class GameClient {
             this.player.setSitted(false);
             this.player.setAway(true);
         } else {
+            if (handleOneWindowMovement(GA, path)) {
+                return;
+            }
             final Fighter fighter = this.player.getFight().getFighterByPerso(this.player);
             if (fighter != null) {
                 GA.args = path;
@@ -4530,6 +4534,10 @@ public class GameClient {
                 return;
 
             final int id = Integer.parseInt(split[0].substring(5)), cellId = Integer.parseInt(split[1]);
+            if (handleOneWindowSpellCast(id, cellId)) {
+                return;
+            }
+
             final Fight fight = this.player.getFight();
 
             if (fight != null) {
@@ -4548,11 +4556,162 @@ public class GameClient {
         try {
             if(packet.contains("undefined")) return;
             final int cell = Integer.parseInt(packet.substring(5));
+
+            if (handleOneWindowCloseCombat(cell)) {
+                return;
+            }
+
             if (this.player.getFight() != null && this.player.getFight().getCurAction().isEmpty())
                 this.player.getFight().cast(this.player.getFight().getFighterByPerso(this.player), () -> this.player.getFight().tryCaC(this.player, cell), null);
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    private Player getOneWindowDelegate() {
+        if (this.player == null) {
+            return null;
+        }
+
+        Party party = this.player.getParty();
+        if (party == null) {
+            return null;
+        }
+
+        Player master = party.getMaster();
+        if (master == null || !master.isOneWindow() || master.getId() != this.player.getId()) {
+            return null;
+        }
+
+        Player delegate = party.getOneWindow();
+        if (delegate == null || delegate.getId() == master.getId()) {
+            return null;
+        }
+
+        Fight masterFight = master.getFight();
+        Fight delegateFight = delegate.getFight();
+        if (masterFight == null || delegateFight == null || masterFight.getId() != delegateFight.getId()) {
+            return null;
+        }
+
+        return delegate;
+    }
+
+    private void sendOneWindowInfo(String message) {
+        if (this.player != null) {
+            SocketManager.GAME_SEND_MESSAGE(this.player, "One Window : " + message, "008000");
+        }
+    }
+
+    private void sendOneWindowWarning(String message) {
+        if (this.player != null) {
+            SocketManager.GAME_SEND_MESSAGE(this.player, "One Window : " + message, "B22222");
+        }
+    }
+
+    private boolean handleOneWindowPassTurn() {
+        Player delegate = getOneWindowDelegate();
+        if (delegate == null) {
+            return false;
+        }
+
+        Fight fight = delegate.getFight();
+        if (fight == null) {
+            sendOneWindowWarning("aucun combat actif pour " + delegate.getName() + ".");
+            return true;
+        }
+
+        sendOneWindowInfo("fin de tour pour " + delegate.getName() + ".");
+        fight.playerPass(delegate);
+        return true;
+    }
+
+    private boolean handleOneWindowMovement(GameAction GA, String path) {
+        Player delegate = getOneWindowDelegate();
+        if (delegate == null) {
+            return false;
+        }
+
+        Fight fight = delegate.getFight();
+        if (fight == null) {
+            sendOneWindowWarning("aucun combat actif pour " + delegate.getName() + ".");
+            return true;
+        }
+
+        Fighter fighter = fight.getFighterByPerso(delegate);
+        if (fighter == null) {
+            sendOneWindowWarning("aucun combattant trouvé pour " + delegate.getName() + ".");
+            return true;
+        }
+
+        GA.args = path;
+        sendOneWindowInfo("déplacement de " + delegate.getName() + ".");
+        fight.cast(fighter, () -> fight.onFighterMovement(fighter, GA), null);
+        return true;
+    }
+
+    private boolean handleOneWindowSpellCast(int spellId, int cellId) {
+        Player delegate = getOneWindowDelegate();
+        if (delegate == null) {
+            return false;
+        }
+
+        Fight fight = delegate.getFight();
+        if (fight == null) {
+            sendOneWindowWarning("aucun combat actif pour " + delegate.getName() + ".");
+            return true;
+        }
+
+        Spell.SortStats spellStats = delegate.getSortStatBySortIfHas(spellId);
+        if (spellStats == null) {
+            sendOneWindowWarning("sort " + spellId + " indisponible pour " + delegate.getName() + ".");
+            return true;
+        }
+
+        if (!fight.getCurAction().isEmpty()) {
+            sendOneWindowWarning(delegate.getName() + " est déjà en action.");
+            return true;
+        }
+
+        Fighter fighter = fight.getFighterByPerso(delegate);
+        if (fighter == null) {
+            sendOneWindowWarning("aucun combattant trouvé pour " + delegate.getName() + ".");
+            return true;
+        }
+
+        Spell template = spellStats.getSpell();
+        String spellName = template != null ? template.getName() : ("Sort " + spellId);
+        sendOneWindowInfo("lancement de " + spellName + " par " + delegate.getName() + ".");
+        fight.cast(fighter, () -> fight.tryCastSpell(fighter, spellStats, cellId), spellStats);
+        return true;
+    }
+
+    private boolean handleOneWindowCloseCombat(int cellId) {
+        Player delegate = getOneWindowDelegate();
+        if (delegate == null) {
+            return false;
+        }
+
+        Fight fight = delegate.getFight();
+        if (fight == null) {
+            sendOneWindowWarning("aucun combat actif pour " + delegate.getName() + ".");
+            return true;
+        }
+
+        if (!fight.getCurAction().isEmpty()) {
+            sendOneWindowWarning(delegate.getName() + " est déjà en action.");
+            return true;
+        }
+
+        Fighter fighter = fight.getFighterByPerso(delegate);
+        if (fighter == null) {
+            sendOneWindowWarning("aucun combattant trouvé pour " + delegate.getName() + ".");
+            return true;
+        }
+
+        sendOneWindowInfo("attaque au corps-à-corps par " + delegate.getName() + ".");
+        fight.cast(fighter, () -> fight.tryCaC(delegate, cellId), null);
+        return true;
     }
 
     private synchronized void gameAction(GameAction GA) {
