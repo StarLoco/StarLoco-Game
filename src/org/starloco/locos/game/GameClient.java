@@ -299,6 +299,11 @@ public class GameClient {
                                         Formulas.getRandomValue(1, 5)));
                 SocketManager.send(this, "APK" + name);
                 break;
+            case 'p':
+                if (packet.length() >= 3 && packet.charAt(2) == 's') {
+                    handleSpellDowngrade(packet.substring(3));
+                }
+                break;
             case 'E':
                 if (packet.length() >= 3) {
                     switch (packet.charAt(2)) {
@@ -316,6 +321,40 @@ public class GameClient {
                     mimibiote(packet);
                 }
                 break;
+        }
+    }
+
+    private void handleSpellDowngrade(String payload) {
+        if (this.player == null) {
+            return;
+        }
+
+        if (this.player.getFight() != null) {
+            SocketManager.GAME_SEND_Im_PACKET(this.player, "191");
+            return;
+        }
+
+        final int spellId;
+        try {
+            spellId = Integer.parseInt(payload);
+        } catch (NumberFormatException e) {
+            SocketManager.GAME_SEND_SPELL_UPGRADE_FAILED(this);
+            return;
+        }
+
+        if (this.player.deboostSpell(spellId)) {
+            SocketManager.GAME_SEND_SPELL_LIST(this.player);
+
+            Spell.SortStats stats = this.player.getSortStatBySortIfHas(spellId);
+            if (stats == null) {
+                SocketManager.GAME_SEND_SPELL_UPGRADE_FAILED(this);
+                return;
+            }
+
+            SocketManager.GAME_SEND_SPELL_UPGRADE_SUCCESS(this, spellId, stats.getLevel());
+            SocketManager.GAME_SEND_STATS_PACKET(this.player);
+        } else {
+            SocketManager.GAME_SEND_SPELL_UPGRADE_FAILED(this);
         }
     }
 
@@ -4616,8 +4655,14 @@ public class GameClient {
         }
 
         Fight fight = delegate.getFight();
+        Fight playerFight = this.player != null ? this.player.getFight() : null;
         if (fight == null) {
             sendOneWindowWarning("aucun combat actif pour " + delegate.getName() + ".");
+            return true;
+        }
+
+        if (playerFight == null || playerFight.getId() != fight.getId()) {
+            sendOneWindowWarning("combat non synchronisé entre les personnages.");
             return true;
         }
 
@@ -4633,8 +4678,14 @@ public class GameClient {
         }
 
         Fight fight = delegate.getFight();
+        Fight playerFight = this.player != null ? this.player.getFight() : null;
         if (fight == null) {
             sendOneWindowWarning("aucun combat actif pour " + delegate.getName() + ".");
+            return true;
+        }
+
+        if (playerFight == null || playerFight.getId() != fight.getId()) {
+            sendOneWindowWarning("combat non synchronisé entre les personnages.");
             return true;
         }
 
@@ -4657,8 +4708,14 @@ public class GameClient {
         }
 
         Fight fight = delegate.getFight();
+        Fight playerFight = this.player != null ? this.player.getFight() : null;
         if (fight == null) {
             sendOneWindowWarning("aucun combat actif pour " + delegate.getName() + ".");
+            return true;
+        }
+
+        if (playerFight == null || playerFight.getId() != fight.getId()) {
+            sendOneWindowWarning("combat non synchronisé entre les personnages.");
             return true;
         }
 
@@ -4693,8 +4750,14 @@ public class GameClient {
         }
 
         Fight fight = delegate.getFight();
+        Fight playerFight = this.player != null ? this.player.getFight() : null;
         if (fight == null) {
             sendOneWindowWarning("aucun combat actif pour " + delegate.getName() + ".");
+            return true;
+        }
+
+        if (playerFight == null || playerFight.getId() != fight.getId()) {
+            sendOneWindowWarning("combat non synchronisé entre les personnages.");
             return true;
         }
 

@@ -1655,6 +1655,40 @@ public class Player implements Scripted<SPlayer>, Actor {
         return away;
     }
 
+    public boolean deboostSpell(int spellID) {
+        Spell.SortStats spellStats = getSortStatBySortIfHas(spellID);
+        if (spellStats == null) {
+            return false;
+        }
+
+        int currentLevel = spellStats.getLevel();
+        if (currentLevel <= 1) {
+            return false;
+        }
+
+        Spell spell = World.world.getSort(spellID);
+        if (spell == null) {
+            return false;
+        }
+
+        Spell.SortStats lowerStats = spell.getStatsByLevel(currentLevel - 1);
+        if (lowerStats == null) {
+            return false;
+        }
+
+        if (lowerStats.getReqLevel() > this.getLevel()) {
+            return away;
+        }
+
+        if (learnSpell(spellID, currentLevel - 1, true, false, false)) {
+            _spellPts += currentLevel - 1;
+            DatabaseManager.get(PlayerData.class).update(this);
+            return true;
+        }
+
+        return false;
+    }
+
     public void boostSpellIncarnation() {
         for (Entry<Integer, Spell.SortStats> i : _sorts.entrySet()) {
             if (getSortStatBySortIfHas(i.getValue().getSpell().getId()) == null)
