@@ -9,7 +9,6 @@ local TAILOR_MANUAL_ID = 966
 
 local alloyAndStoneItems = {
     -- Alloys
-    745,  -- Lingot d'Or
     746,  -- Ebonite
     747,  -- Aluminite
     748,  -- Magnésite
@@ -27,7 +26,6 @@ local alloyAndStoneItems = {
     465,  -- Cristal
     466,  -- Saphir
     467,  -- Rubis
-    918,  -- Ambre Ancestrale
     929,  -- Kristalite
     1575, -- Guildalogemme
     1660, -- Ambre d'Abraknyde Sombre
@@ -36,10 +34,6 @@ local alloyAndStoneItems = {
     7027, -- Topaze
     7028, -- Agathe
     7369, -- Ambre de Bambouto
-    7370, -- Ambre de Bambouto Sacré
-    8916, -- Ambre du Tynril
-    8998, -- Pierre précieuse du Kimbo
-    9941, -- Nacre
     -- Polished stones
     543,  -- Pierre de Diamant
     544,  -- Pierre d'Emeraude
@@ -49,15 +43,6 @@ local alloyAndStoneItems = {
     7023, -- Pierre d'Aigue-Marine
     7024, -- Pierre de Topaze
     7025, -- Pierre d'Agathe
-    8729, -- Corail usé
-    8731, -- Corail Magistral
-    8732, -- Corail Kouraçao
-    8733, -- Corail Malibout
-    8734, -- Corail Passaoh
-    8735, -- Corail Morito
-    8736, -- Coeur de pierre poli
-    8737, -- Boule polie
-    9940  -- Nacre brute
 }
 
 ---@param p Player
