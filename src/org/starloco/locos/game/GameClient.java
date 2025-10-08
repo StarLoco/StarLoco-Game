@@ -34,6 +34,7 @@ import org.starloco.locos.client.Account;
 import org.starloco.locos.client.Player;
 import org.starloco.locos.client.other.EquipmentPreset;
 import org.starloco.locos.client.other.Party;
+import org.starloco.locos.client.other.Stats;
 import org.starloco.locos.command.CommandAdmin;
 import org.starloco.locos.command.CommandPlayer;
 import org.starloco.locos.command.administration.AdminUser;
@@ -300,8 +301,15 @@ public class GameClient {
                 SocketManager.send(this, "APK" + name);
                 break;
             case 'p':
-                if (packet.length() >= 3 && packet.charAt(2) == 's') {
-                    handleSpellDowngrade(packet.substring(3));
+                if (packet.length() >= 3) {
+                    switch (packet.charAt(2)) {
+                        case 's':
+                            handleSpellDowngrade(packet.substring(3));
+                            break;
+                        case 'c':
+                            handleCharacteristicReset();
+                            break;
+                    }
                 }
                 break;
             case 'E':
@@ -355,6 +363,77 @@ public class GameClient {
             SocketManager.GAME_SEND_STATS_PACKET(this.player);
         } else {
             SocketManager.GAME_SEND_SPELL_UPGRADE_FAILED(this);
+        }
+    }
+
+    private void handleCharacteristicReset() {
+        if (this.player == null) {
+            return;
+        }
+
+        if (this.player.getFight() != null) {
+            SocketManager.GAME_SEND_Im_PACKET(this.player, "191");
+            return;
+        }
+
+        final Stats baseStats = this.player.getStats();
+        final Stats parchmentStats = this.player.getStatsParcho();
+        final int[] trackedStats = {
+                Constant.STATS_ADD_VITA,
+                Constant.STATS_ADD_SAGE,
+                Constant.STATS_ADD_FORC,
+                Constant.STATS_ADD_CHAN,
+                Constant.STATS_ADD_AGIL,
+                Constant.STATS_ADD_INTE
+        };
+
+        final boolean hasScrollValues = parchmentStats.getEffect(Constant.STATS_ADD_VITA) != 0
+                || parchmentStats.getEffect(Constant.STATS_ADD_SAGE) != 0
+                || parchmentStats.getEffect(Constant.STATS_ADD_FORC) != 0
+                || parchmentStats.getEffect(Constant.STATS_ADD_CHAN) != 0
+                || parchmentStats.getEffect(Constant.STATS_ADD_AGIL) != 0
+                || parchmentStats.getEffect(Constant.STATS_ADD_INTE) != 0
+                || baseStats.getEffect(Constant.STATS_ADD_CHAN) != 0;
+
+        if (hasScrollValues) {
+            for (int statId : trackedStats) {
+                final int current = baseStats.getEffect(statId);
+                final int target = parchmentStats.getEffect(statId);
+                baseStats.addOneStat(statId, target - current);
+            }
+            refundCharacteristicCapital();
+        } else {
+            final int parchmentCap = 101;
+            boolean atCap = true;
+            for (int statId : trackedStats) {
+                if (baseStats.getEffect(statId) != parchmentCap) {
+                    atCap = false;
+                    break;
+                }
+            }
+
+            if (!atCap) {
+                this.player.sendMessage(this.player.getLang().trans("other.action.restat.carac.secondskill"));
+                return;
+            }
+
+            for (int statId : trackedStats) {
+                final int current = baseStats.getEffect(statId);
+                baseStats.addOneStat(statId, parchmentCap - current);
+                parchmentStats.addOneStat(statId, parchmentCap);
+            }
+            refundCharacteristicCapital();
+        }
+
+        SocketManager.GAME_SEND_STATS_PACKET(this.player);
+        DatabaseManager.get(PlayerData.class).update(this.player);
+        this.player.sendMessage(this.player.getLang().trans("other.action.restat.ok"));
+    }
+
+    private void refundCharacteristicCapital() {
+        final int refundedCapital = (this.player.getLevel() - 1) * 5 - this.player.getCapital();
+        if (refundedCapital != 0) {
+            this.player.addCapital(refundedCapital);
         }
     }
 
