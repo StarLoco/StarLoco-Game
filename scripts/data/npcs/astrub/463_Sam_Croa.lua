@@ -17,6 +17,12 @@ function npc:onTalk(p, answer)
     elseif answer == 1947 then p:ask(132)
     elseif answer == 1647 then p:ask(1904, {1946})
     elseif answer == 1946 then p:ask(432, {358})
+    elseif answer == 358 then
+        if p:mapID() == 7546 and p:tryLearnJob(BakerJob) then
+            p:ask(335)
+        else
+            p:ask(336)
+        end
     end
 end
 

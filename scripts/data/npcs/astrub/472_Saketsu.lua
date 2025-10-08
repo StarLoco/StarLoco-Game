@@ -12,7 +12,12 @@ npc.sales = {
 function npc:onTalk(p, answer)
     if answer == 0 then p:ask(2115, {1973, 1832})
     elseif answer == 1973 then p:ask(1181, {851, 6140})
-    elseif answer == 851 then p:ask(1182)
+    elseif answer == 851 then
+        if p:mapID() == 7581 and p:tryLearnJob(ButcherJob) then
+            p:ask(1182)
+        else
+            p:ask(336)
+        end
     elseif answer == 6140 then p:endDialog()
     elseif answer == 1832 then p:endDialog()
     end

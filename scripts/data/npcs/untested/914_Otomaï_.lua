@@ -11,6 +11,12 @@ function npc:onTalk(p, answer)
     elseif answer == 371 then p:ask(444)
     elseif answer == 3795 then p:ask(4308)
     elseif answer == 3532 then p:ask(4067, {356})
+    elseif answer == 353 then
+        if p:mapID() == 1067 and p:tryLearnJob(WandCarverJob) then
+            p:ask(335)
+        else
+            p:ask(336)
+        end
     elseif answer == 356 then p:endDialog()
     end
 end
