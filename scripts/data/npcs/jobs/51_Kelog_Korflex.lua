@@ -10,7 +10,7 @@ npc.barters = {
         {itemID = 303, quantity = 1}
     }},
     {to = {itemID = 492, quantity = 1}, from = {
-        {itemID = 287, quantity = 1}
+        {itemID = 287, quantity = 5}
     }}
 }
 

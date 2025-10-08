@@ -5,6 +5,61 @@ local npcs = {
     {npcId = 1281, gfxId = 9221, diceRollSId = 97, chestOpenedSId = 101}
 }
 
+local TAILOR_MANUAL_ID = 966
+
+local alloyAndStoneItems = {
+    -- Alloys
+    745,  -- Lingot d'Or
+    746,  -- Ebonite
+    747,  -- Aluminite
+    748,  -- Magnésite
+    749,  -- Bakélélite
+    750,  -- Kouartz
+    6457, -- Kriptonite
+    6458, -- Kobalite
+    7035, -- Pyrute
+    7036, -- Rutile
+    -- Precious stones
+    315,  -- Diamant
+    316,  -- Emeraude
+    463,  -- Ambre
+    464,  -- Ambre d'Abraknyde
+    465,  -- Cristal
+    466,  -- Saphir
+    467,  -- Rubis
+    918,  -- Ambre Ancestrale
+    929,  -- Kristalite
+    1575, -- Guildalogemme
+    1660, -- Ambre d'Abraknyde Sombre
+    1679, -- Pierre de Crystaloboule
+    7026, -- Aigue-Marine
+    7027, -- Topaze
+    7028, -- Agathe
+    7369, -- Ambre de Bambouto
+    7370, -- Ambre de Bambouto Sacré
+    8916, -- Ambre du Tynril
+    8998, -- Pierre précieuse du Kimbo
+    9941, -- Nacre
+    -- Polished stones
+    543,  -- Pierre de Diamant
+    544,  -- Pierre d'Emeraude
+    545,  -- Pierre de Cristal
+    546,  -- Pierre de Saphir
+    547,  -- Pierre de Rubis
+    7023, -- Pierre d'Aigue-Marine
+    7024, -- Pierre de Topaze
+    7025, -- Pierre d'Agathe
+    8729, -- Corail usé
+    8731, -- Corail Magistral
+    8732, -- Corail Kouraçao
+    8733, -- Corail Malibout
+    8734, -- Corail Passaoh
+    8735, -- Corail Morito
+    8736, -- Coeur de pierre poli
+    8737, -- Boule polie
+    9940  -- Nacre brute
+}
+
 ---@param p Player
 local function onChestOpened(p, succeed)
     if not succeed then
@@ -19,7 +74,14 @@ local function onDiceRoll(chestOpenedSId)
         if not succeed then
             return
         end
-        p:addItem(11525)
+        p:modKamas(math.random(5000, 10000))
+        p:addItem(TAILOR_MANUAL_ID)
+
+        local stoneCount = math.random(1, 4)
+        for _ = 1, stoneCount do
+            local itemId = alloyAndStoneItems[math.random(#alloyAndStoneItems)]
+            p:addItem(itemId)
+        end
         p:sendInfoMsg(0, 207)
         p:startScenario(chestOpenedSId, "7001010000", onChestOpened)
     end
