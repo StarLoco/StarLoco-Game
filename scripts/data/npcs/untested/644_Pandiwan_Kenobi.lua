@@ -1,5 +1,9 @@
 local npc = Npc(644, 1264)
 
+npc.sales = {
+    {item = 7051}
+}
+
 ---@param p Player
 ---@param answer number
 function npc:onTalk(p, answer)
