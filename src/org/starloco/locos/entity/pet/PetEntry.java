@@ -17,23 +17,38 @@ import java.util.Map.Entry;
 
 public class PetEntry {
 
-    private final byte RATIO_FEED = 1;//3 official
+    private static final byte RATIO_FEED = 1;//3 official
+    private static final long MILLIS_PER_HOUR = 3_600_000L;
 
-    private int objectId;
-    private int template;
+    private static final int STAT_ID_VITALITY = Integer.parseInt("320", 16);
+    private static final int STAT_ID_WEIGHT = Integer.parseInt("326", 16);
+    private static final int STAT_ID_DATE = Integer.parseInt("328", 16);
+    private static final int STAT_ID_PERCENT_DAMAGE = Integer.parseInt("8a", 16);
+    private static final int STAT_ID_WISDOM = Integer.parseInt("7c", 16);
+    private static final int STAT_ID_HEAL = Integer.parseInt("b2", 16);
+    private static final int STAT_ID_DAMAGE = Integer.parseInt("70", 16);
+    private static final int[] STAT_IDS_RESIST = {
+            Integer.parseInt("d2", 16),
+            Integer.parseInt("d3", 16),
+            Integer.parseInt("d4", 16),
+            Integer.parseInt("d5", 16),
+            Integer.parseInt("d6", 16)
+    };
+
+    private final int objectId;
+    private final int template;
     private long lastEatDate;
-    private int quaEat;
+    private int mealsSinceGain;
     private int pdv;
-    private int Poids;
     private int corpulence;
     private boolean isEupeoh;
 
-    public PetEntry(int Oid, int template, long lastEatDate, int quaEat,
+    public PetEntry(int objectId, int template, long lastEatDate, int mealsSinceGain,
                     int pdv, int corpulence, boolean isEPO) {
-        this.objectId = Oid;
+        this.objectId = objectId;
         this.template = template;
         this.lastEatDate = lastEatDate;
-        this.quaEat = quaEat;
+        this.mealsSinceGain = mealsSinceGain;
         this.pdv = pdv;
         this.corpulence = corpulence;
         getCurrentStatsPoids();
@@ -53,7 +68,7 @@ public class PetEntry {
     }
 
     public int getQuaEat() {
-        return this.quaEat;
+        return this.mealsSinceGain;
     }
 
     public int getPdv() {
@@ -91,57 +106,26 @@ public class PetEntry {
     }
 
     public int parseCorpulence() {
-        if (corpulence > 0 || corpulence < 0)
-            return 7;
-        return 0;
+        return this.corpulence != 0 ? 7 : 0;
     }
 
     public int getCurrentStatsPoids() {
-        /*
-		 * d6,d5,d4,d3,d2 = 4U de poids 8a = 2U de poids 7c = 2U de poids POUR
-		 * PETIT WABBIT = 3U de poids b2 = 8U de poids 70 = 8U de poids le reste
-		 * a 1U de poids
-		 */
         GameObject obj = World.world.getGameObject(this.objectId);
         if (obj == null)
             return 0;
         int cumul = 0;
         for (Entry<Integer, Integer> entry : obj.getStats().getEffects().entrySet()) {
-            if (entry.getKey() == Integer.parseInt("320", 16)) // Vita du familier
-            {
-            }
-            else if (entry.getKey() == Integer.parseInt("326", 16)) // Poids du familier
-            {
-            }
-            else if (entry.getKey() == Integer.parseInt("328", 16)) // Date du familier
-            {
-            }
-            else if (entry.getKey() == Integer.parseInt("8a", 16)) // %dom
-                cumul = cumul + (2 * entry.getValue());
-            else if (entry.getKey() == Integer.parseInt("7c", 16)) // sagesse
-                cumul = cumul + (3 * entry.getValue());
-            else if (entry.getKey() == Integer.parseInt("d2", 16)
-                    || entry.getKey() == Integer.parseInt("d3", 16)
-                    || entry.getKey() == Integer.parseInt("d4", 16)
-                    || entry.getKey() == Integer.parseInt("d5", 16)
-                    || entry.getKey() == Integer.parseInt("d6", 16)) // %resist
-                cumul = cumul + (4 * entry.getValue());
-            else if (entry.getKey() == Integer.parseInt("b2", 16)
-                    || entry.getKey() == Integer.parseInt("70", 16)) // soin et dommages
-                cumul = cumul + (8 * entry.getValue());
-            else
-                cumul = cumul + (entry.getValue());
-
+            cumul += calculateWeightContribution(entry.getKey(), entry.getValue());
         }
-        this.Poids = cumul;
-        return this.Poids;
+        return cumul;
     }
 
     public int getMaxStat() {
-        return World.world.getPets(this.template).getMax();
+        Pet pet = World.world.getPets(this.template);
+        return pet == null ? 0 : pet.getMax();
     }
 
-    public void looseFight(Player player) {
+    public void loseFight(Player player) {
         GameObject obj = World.world.getGameObject(this.objectId);
         if (obj == null)
             return;
@@ -150,35 +134,20 @@ public class PetEntry {
             return;
 
         this.pdv--;
-        obj.getTxtStat().remove(Constant.STATS_PETS_PDV);
-        obj.getTxtStat().put(Constant.STATS_PETS_PDV, Integer.toHexString((this.pdv > 0 ? (this.pdv) : 0)));
+        updateLifeStat(obj);
 
         if (this.pdv <= 0) {
-            this.pdv = 0;
-            obj.getTxtStat().remove(Constant.STATS_PETS_PDV);
-            obj.getTxtStat().put(Constant.STATS_PETS_PDV, Integer.toHexString(0));//Mise a 0 des pdv
-
-            if (pets.getDeadTemplate() == 0 || World.world.getObjTemplate(pets.getDeadTemplate()) == null)// Si Pets DeadTemplate = 0 remove de l'item et pet entry
-            {
-                World.world.removeGameObject(obj.getGuid());
-                player.removeItem(obj.getGuid());
-                SocketManager.GAME_SEND_REMOVE_ITEM_PACKET(player, obj.getGuid());
-                if (player.addItem(obj, true, false))//Si le joueur n'avait pas d'item similaire
-                    World.world.addGameObject(obj);
-            } else {
-                obj.setTemplate(pets.getDeadTemplate());
-                if (obj.getPosition() == Constant.ITEM_POS_FAMILIER) {
-                    obj.setPosition(Constant.ITEM_POS_NO_EQUIPED);
-                    SocketManager.GAME_SEND_OBJET_MOVE_PACKET(player, obj);
-                }
-            }
-            SocketManager.GAME_SEND_Im_PACKET(player, "154");
+            handlePetDeath(player, obj, pets);
         }
         SocketManager.GAME_SEND_UPDATE_OBJECT_DISPLAY_PACKET(player, obj);
         ((PetData) DatabaseManager.get(PetData.class)).update(this);
     }
 
-    public void eat(Player p, int min, int max, int statsID, GameObject feed) {
+    public void looseFight(Player player) {
+        loseFight(player);
+    }
+
+    public void eat(Player player, int minHoursBetweenMeals, int maxHoursBetweenMeals, int statsID, GameObject feed) {
         GameObject obj = World.world.getGameObject(this.objectId);
         if (obj == null)
             return;
@@ -186,240 +155,68 @@ public class PetEntry {
         if (pets == null)
             return;
 
-        if (this.corpulence <= 0)//Si il est maigrichon (X repas rat�s) on peu le nourrir plusieurs fois
-        {
-            //Update du petsEntry
-            this.lastEatDate = System.currentTimeMillis();
-            this.corpulence++;
-            this.quaEat++;
-            //Update de l'item
-            obj.getTxtStat().remove(Constant.STATS_PETS_POIDS);
-            obj.getTxtStat().put(Constant.STATS_PETS_POIDS, Integer.toString(this.corpulence));
-            SocketManager.GAME_SEND_Im_PACKET(p, "029");
-            if (this.quaEat >= RATIO_FEED) {//3 normalement
-                //Update de l'item
-                if ((this.getIsEupeoh() ? pets.getMax() * 1.1 : pets.getMax()) > this.getCurrentStatsPoids())//Si il est sous l'emprise d'EPO on augmente de +10% le jet maximum
-                {
-                    if (obj.getStats().getEffects().containsKey(statsID)) {
-                        int value = obj.getStats().getEffects().get(statsID)
-                                + World.world.getPets(World.world.getGameObject(this.objectId).getTemplate().getId()).getGain();
-                        if (value > this.getMaxStat())
-                            value = this.getMaxStat();
-                        obj.getStats().getEffects().remove(statsID);
-                        obj.getStats().addOneStat(statsID, value);
-                    } else
-                        obj.getStats().addOneStat(statsID, pets.getGain());
-                }
-                this.quaEat = 0;
-            }
-        } else if (((this.lastEatDate + (min * 3600000)) > System.currentTimeMillis())
-                && this.corpulence >= 0)//Si il n'est pas maigrichon, et on le nourri trop rapidement
-        {
-            //Update du petsEntry
-            this.lastEatDate = System.currentTimeMillis();
-            this.corpulence++;
-            //Update de l'item
-            obj.getTxtStat().remove(Constant.STATS_PETS_POIDS);
-            obj.getTxtStat().put(Constant.STATS_PETS_POIDS, Integer.toString(this.corpulence));
-            if (corpulence == 1) {
-                this.quaEat++;
-                SocketManager.GAME_SEND_Im_PACKET(p, "026");
-            } else {
-                this.pdv--;
-                obj.getTxtStat().remove(Constant.STATS_PETS_PDV);
-                obj.getTxtStat().put(Constant.STATS_PETS_PDV, Integer.toHexString((this.pdv > 0 ? (this.pdv) : 0)));
-                SocketManager.GAME_SEND_Im_PACKET(p, "027");
-            }
-            if (this.quaEat >= RATIO_FEED) {
-                //Update de l'item
-                if ((this.getIsEupeoh() ? pets.getMax() * 1.1 : pets.getMax()) > this.getCurrentStatsPoids())//Si il est sous l'emprise d'EPO on augmente de +10% le jet maximum
-                {
-                    if (obj.getStats().getEffects().containsKey(statsID)) {
-                        int value = obj.getStats().getEffects().get(statsID)
-                                + World.world.getPets(World.world.getGameObject(this.objectId).getTemplate().getId()).getGain();
-                        if (value > this.getMaxStat())
-                            value = this.getMaxStat();
-                        obj.getStats().getEffects().remove(statsID);
-                        obj.getStats().addOneStat(statsID, value);
-                    } else
-                        obj.getStats().addOneStat(statsID, pets.getGain());
-                }
-                this.quaEat = 0;
-            }
-        } else if (((this.lastEatDate + (min * 3600000)) < System.currentTimeMillis())
-                && this.corpulence >= 0)//Si il n'est pas maigrichon, et que le temps minimal est �coul�
-        {
-            //Update du petsEntry
-            this.lastEatDate = System.currentTimeMillis();
-
-            if (statsID != 0)
-                this.quaEat++;
-            else
-                return;
-            if (this.quaEat >= RATIO_FEED) {
-                //Update de l'item
-                if ((this.getIsEupeoh() ? pets.getMax() * 1.1 : pets.getMax()) > this.getCurrentStatsPoids())//Si il est sous l'emprise d'EPO on augmente de +10% le jet maximum
-                {
-                    if (obj.getStats().getEffects().containsKey(statsID)) {
-                        int value = obj.getStats().getEffects().get(statsID)
-                                + World.world.getPets(World.world.getGameObject(this.objectId).getTemplate().getId()).getGain();
-                        if (value > this.getMaxStat())
-                            value = this.getMaxStat();
-                        obj.getStats().getEffects().remove(statsID);
-                        obj.getStats().addOneStat(statsID, value);
-                    } else
-                        obj.getStats().addOneStat(statsID, pets.getGain());
-                }
-                this.quaEat = 0;
-            }
-            SocketManager.GAME_SEND_Im_PACKET(p, "032");
+        boolean shouldContinue = true;
+        if (this.corpulence < 0) {
+            shouldContinue = handleUnderweightFeed(player, obj);
+        } else if (hasBeenFedTooSoon(minHoursBetweenMeals)) {
+            shouldContinue = handleEarlyFeed(player);
+        } else if (this.corpulence >= 0) {
+            shouldContinue = handleTimelyFeed(player, obj, pets, statsID);
         }
+
+        if (!shouldContinue)
+            return;
 
         if (this.pdv <= 0) {
-            this.pdv = 0;
-            obj.getTxtStat().remove(Constant.STATS_PETS_PDV);
-            obj.getTxtStat().put(Constant.STATS_PETS_PDV, Integer.toHexString((this.pdv > 0 ? (this.pdv) : 0)));//Mise a 0 des pdv
-            if (pets.getDeadTemplate() == 0)// Si Pets DeadTemplate = 0 remove de l'item et pet entry
-            {
-                World.world.removeGameObject(obj.getGuid());
-                p.removeItem(obj.getGuid());
-                SocketManager.GAME_SEND_REMOVE_ITEM_PACKET(p, obj.getGuid());
-            } else {
-                obj.setTemplate(pets.getDeadTemplate());
-
-                if (obj.getPosition() == Constant.ITEM_POS_FAMILIER) {
-                    obj.setPosition(Constant.ITEM_POS_NO_EQUIPED);
-                    SocketManager.GAME_SEND_OBJET_MOVE_PACKET(p, obj);
-                }
-            }
-            SocketManager.GAME_SEND_Im_PACKET(p, "154");
+            handlePetDeath(player, obj, pets);
         }
-        if (obj.getTxtStat().containsKey(Constant.STATS_PETS_REPAS)) {
-            obj.getTxtStat().remove(Constant.STATS_PETS_REPAS);
-            obj.getTxtStat().put(Constant.STATS_PETS_REPAS, Integer.toHexString(feed.getTemplate().getId()));
-        } else {
-            obj.getTxtStat().put(Constant.STATS_PETS_REPAS, Integer.toHexString(feed.getTemplate().getId()));
-        }
-        SocketManager.GAME_SEND_UPDATE_OBJECT_DISPLAY_PACKET(p, obj);
+        updateLastMeal(feed, obj);
+        SocketManager.GAME_SEND_UPDATE_OBJECT_DISPLAY_PACKET(player, obj);
         ((ObjectData) DatabaseManager.get(ObjectData.class)).update(obj);
         ((PetData) DatabaseManager.get(PetData.class)).update(this);
     }
 
-    public void eatSouls(Player p, Map<Integer, Integer> souls) {
+    public void eatSouls(Player player, Map<Integer, Integer> souls) {
         GameObject obj = World.world.getGameObject(this.objectId);
         if (obj == null)
             return;
         Pet pet = World.world.getPets(obj.getTemplate().getId());
         if (pet == null || pet.getType() != 1)
             return;
-        //Ajout a l'item les SoulStats tu�s
         try {
-            for (Entry<Integer, Integer> entry : souls.entrySet()) {
-                int soul = entry.getKey();
-                int count = entry.getValue();
-                if (pet.canEat(-1, -1, soul)) {
-                    int statsID = pet.statsIdByEat(-1, -1, soul);
-                    if (statsID == 0)
-                        return;
-                    int soulCount = (obj.getSoulStat().get(soul) != null ? obj.getSoulStat().get(soul) : 0);
-                    if (soulCount > 0) {
-                        obj.getSoulStat().remove(soul);
-                        obj.getSoulStat().put(soul, count + soulCount);
-                    } else {
-                        obj.getSoulStat().put(soul, count);
-                    }
-                }
+            if (!accumulateSoulStats(obj, pet, souls)) {
+                return;
             }
-            //Re-Calcul des points gagn�s
-            for (Entry<Integer, ArrayList<Map<Integer, Integer>>> ent : pet.getMonsters().entrySet()) {
-                for (Map<Integer, Integer> entry : ent.getValue()) {
-                    for (Entry<Integer, Integer> monsterEntry : entry.entrySet()) {
-                        if (pet.getNumbMonster(ent.getKey(), monsterEntry.getKey()) != 0) {
-                            int pts = 0;
-                            for (Entry<Integer, Integer> list : obj.getSoulStat().entrySet()){
-                            	int x = pet.getNumbMonster(ent.getKey(), list.getKey());
-                            	if(x == 0)
-                            		x = 1;                         		
-                                pts += ((int) Math.floor(list.getValue() / x) * pet.getGain());
-                            //System.out.println(pts);
-                            }
-                            if (pts > 0) {
-                                if (pts > this.getMaxStat())
-                                    pts = this.getMaxStat();
-                                if (obj.getStats().getEffects().containsKey(ent.getKey())) {
-                                    int nbr = obj.getStats().getEffects().get(ent.getKey());
-                                    if(nbr - pts > 0)
-                                        pts += (nbr - pts);
-                                    obj.getStats().getEffects().remove(ent.getKey());
-                                }
-                                obj.getStats().getEffects().put(ent.getKey(), pts);
-                            }
-                        }
-                    }
-                }
-            }
-        } catch(Exception e) {
+            recalculateSoulStats(obj, pet);
+        } catch (Exception e) {
             e.printStackTrace();
             System.out.println("Error : " + e.getMessage());
         }
-        SocketManager.GAME_SEND_UPDATE_OBJECT_DISPLAY_PACKET(p, obj);
+        SocketManager.GAME_SEND_UPDATE_OBJECT_DISPLAY_PACKET(player, obj);
         ((ObjectData) DatabaseManager.get(ObjectData.class)).update(obj);
         ((PetData) DatabaseManager.get(PetData.class)).update(this);
     }
 
-    public void updatePets(Player p, int max) {
+    public void updatePets(Player player, int maxHoursBetweenMeals) {
         GameObject obj = World.world.getGameObject(this.objectId);
         if (obj == null)
             return;
         Pet pets = World.world.getPets(obj.getTemplate().getId());
         if (pets == null)
             return;
-        if (this.pdv <= 0
-                && obj.getTemplate().getId() == pets.getDeadTemplate())
-            return;//Ne le met pas a jour si deja mort
+        if (this.pdv <= 0 && obj.getTemplate().getId() == pets.getDeadTemplate())
+            return;
 
-        if (this.lastEatDate + (max * 3600000) < System.currentTimeMillis())//Oublier de le nourrir
-        {
-            //On calcul le nombre de repas oublier arrondi au sup�rieur :
-            int nbrepas = (int) Math.floor((System.currentTimeMillis() - this.lastEatDate)
-                    / (max * 3600000));
-            //Perte corpulence
-            this.corpulence = this.corpulence - nbrepas;
-
-            if (nbrepas != 0) {
-                obj.getTxtStat().remove(Constant.STATS_PETS_POIDS);
-                obj.getTxtStat().put(Constant.STATS_PETS_POIDS, Integer.toString(this.corpulence));
-            }
-            //Perte pdv
-            this.pdv--;
-            obj.getTxtStat().remove(Constant.STATS_PETS_PDV);
-            obj.getTxtStat().put(Constant.STATS_PETS_PDV, Integer.toHexString((this.pdv > 0 ? (this.pdv) : 0)));
-            this.lastEatDate = System.currentTimeMillis();
-        } else {
-            if (this.pdv > 0)
-                SocketManager.GAME_SEND_Im_PACKET(p, "025");
+        if (isForgotten(maxHoursBetweenMeals)) {
+            applyForgottenMealPenalty(player, obj, maxHoursBetweenMeals);
+        } else if (this.pdv > 0) {
+            SocketManager.GAME_SEND_Im_PACKET(player, "025");
         }
 
         if (this.pdv <= 0) {
-            this.pdv = 0;
-            obj.getTxtStat().remove(Constant.STATS_PETS_PDV);
-            obj.getTxtStat().put(Constant.STATS_PETS_PDV, Integer.toHexString((this.pdv > 0 ? (this.pdv) : 0)));
-
-            if (pets.getDeadTemplate() == 0)//Si Pets DeadTemplate = 0 remove de l'item et pet entry
-            {
-                World.world.removeGameObject(obj.getGuid());
-                p.removeItem(obj.getGuid());
-                SocketManager.GAME_SEND_REMOVE_ITEM_PACKET(p, obj.getGuid());
-            } else {
-                obj.setTemplate(pets.getDeadTemplate());
-                if (obj.getPosition() == Constant.ITEM_POS_FAMILIER) {
-                    obj.setPosition(Constant.ITEM_POS_NO_EQUIPED);
-                    SocketManager.GAME_SEND_OBJET_MOVE_PACKET(p, obj);
-                }
-            }
-            SocketManager.GAME_SEND_Im_PACKET(p, "154");
+            handlePetDeath(player, obj, pets);
         }
-        SocketManager.GAME_SEND_UPDATE_OBJECT_DISPLAY_PACKET(p, obj);
+        SocketManager.GAME_SEND_UPDATE_OBJECT_DISPLAY_PACKET(player, obj);
         ((ObjectData) DatabaseManager.get(ObjectData.class)).update(obj);
         ((PetData) DatabaseManager.get(PetData.class)).update(this);
     }
@@ -433,7 +230,7 @@ public class PetEntry {
 
         this.pdv = 1;
         this.corpulence = 0;
-        this.quaEat = 0;
+        this.mealsSinceGain = 0;
         this.lastEatDate = System.currentTimeMillis();
 
         obj.getTxtStat().remove(Constant.STATS_PETS_PDV);
@@ -442,7 +239,7 @@ public class PetEntry {
         ((PetData) DatabaseManager.get(PetData.class)).update(this);
     }
 
-    public void restoreLife(Player p) {
+    public void restoreLife(Player player) {
         GameObject obj = World.world.getGameObject(this.objectId);
         if (obj == null)
             return;
@@ -451,16 +248,11 @@ public class PetEntry {
             return;
 
         if (this.pdv >= 10) {
-            //Il la mange pas de pdv en plus
-            SocketManager.GAME_SEND_Im_PACKET(p, "032");
+            SocketManager.GAME_SEND_Im_PACKET(player, "032");
         } else if (this.pdv > 0) {
             this.pdv++;
-
-            obj.getTxtStat().remove(Constant.STATS_PETS_PDV);
-            obj.getTxtStat().put(Constant.STATS_PETS_PDV, Integer.toHexString(this.pdv));
-
-            //this.lastEatDate = System.currentTimeMillis();
-            SocketManager.GAME_SEND_Im_PACKET(p, "032");
+            updateLifeStat(obj);
+            SocketManager.GAME_SEND_Im_PACKET(player, "032");
         } else {
             return;
         }
@@ -468,7 +260,7 @@ public class PetEntry {
         ((PetData) DatabaseManager.get(PetData.class)).update(this);
     }
 
-    public void giveEpo(Player p) {
+    public void giveEpo(Player player) {
         GameObject obj = World.world.getGameObject(this.objectId);
         if (obj == null)
             return;
@@ -477,9 +269,196 @@ public class PetEntry {
             return;
         if (this.isEupeoh)
             return;
+        this.isEupeoh = true;
         obj.getTxtStat().put(Constant.STATS_PETS_EPO, Integer.toHexString(1));
-        SocketManager.GAME_SEND_Im_PACKET(p, "032");
-        SocketManager.GAME_SEND_UPDATE_OBJECT_DISPLAY_PACKET(p, obj);
+        SocketManager.GAME_SEND_Im_PACKET(player, "032");
+        SocketManager.GAME_SEND_UPDATE_OBJECT_DISPLAY_PACKET(player, obj);
         ((PetData) DatabaseManager.get(PetData.class)).update(this);
+    }
+
+    private int calculateWeightContribution(int statId, int value) {
+        if (statId == STAT_ID_VITALITY || statId == STAT_ID_WEIGHT || statId == STAT_ID_DATE) {
+            return 0;
+        }
+        if (statId == STAT_ID_PERCENT_DAMAGE) {
+            return 2 * value;
+        }
+        if (statId == STAT_ID_WISDOM) {
+            return 3 * value;
+        }
+        if (statId == STAT_ID_HEAL || statId == STAT_ID_DAMAGE) {
+            return 8 * value;
+        }
+        if (isResistanceStat(statId)) {
+            return 4 * value;
+        }
+        return value;
+    }
+
+    private boolean isResistanceStat(int statId) {
+        for (int resistanceId : STAT_IDS_RESIST) {
+            if (resistanceId == statId) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasBeenFedTooSoon(int minHoursBetweenMeals) {
+        return this.corpulence >= 0 && (this.lastEatDate + (minHoursBetweenMeals * MILLIS_PER_HOUR)) > System.currentTimeMillis();
+    }
+
+    private boolean handleUnderweightFeed(Player player, GameObject obj) {
+        this.lastEatDate = System.currentTimeMillis();
+        this.corpulence = 0;
+        this.mealsSinceGain = 0;
+        updateCorpulenceStat(obj);
+        SocketManager.GAME_SEND_Im_PACKET(player, "029");
+        return true;
+    }
+
+    private boolean handleEarlyFeed(Player player) {
+        SocketManager.GAME_SEND_Im_PACKET(player, "026");
+        return false;
+    }
+
+    private boolean handleTimelyFeed(Player player, GameObject obj, Pet pet, int statsID) {
+        this.lastEatDate = System.currentTimeMillis();
+        if (statsID == 0) {
+            return false;
+        }
+        this.mealsSinceGain++;
+        applyGainIfNeeded(obj, pet, statsID);
+        SocketManager.GAME_SEND_Im_PACKET(player, "032");
+        return true;
+    }
+
+    private void applyGainIfNeeded(GameObject obj, Pet pet, int statsID) {
+        if (statsID == 0) {
+            this.mealsSinceGain = 0;
+            return;
+        }
+        if (this.mealsSinceGain < RATIO_FEED) {
+            return;
+        }
+        if (!canGainMoreStats(pet)) {
+            this.mealsSinceGain = 0;
+            return;
+        }
+        int currentValue = obj.getStats().getEffects().getOrDefault(statsID, 0);
+        int newValue = currentValue + pet.getGain();
+        int maxValue = this.getMaxStat();
+        if (newValue > maxValue) {
+            newValue = maxValue;
+        }
+        obj.getStats().getEffects().put(statsID, newValue);
+        this.mealsSinceGain = 0;
+    }
+
+    private boolean canGainMoreStats(Pet pet) {
+        int currentWeight = getCurrentStatsPoids();
+        double maxWeight = this.getIsEupeoh() ? pet.getMax() * 1.1 : pet.getMax();
+        return currentWeight < maxWeight;
+    }
+
+    private void handlePetDeath(Player player, GameObject obj, Pet pets) {
+        this.pdv = 0;
+        updateLifeStat(obj);
+        if (pets.getDeadTemplate() == 0 || World.world.getObjTemplate(pets.getDeadTemplate()) == null) {
+            World.world.removeGameObject(obj.getGuid());
+            player.removeItem(obj.getGuid());
+            SocketManager.GAME_SEND_REMOVE_ITEM_PACKET(player, obj.getGuid());
+            if (player.addItem(obj, true, false))
+                World.world.addGameObject(obj);
+        } else {
+            obj.setTemplate(pets.getDeadTemplate());
+            if (obj.getPosition() == Constant.ITEM_POS_FAMILIER) {
+                obj.setPosition(Constant.ITEM_POS_NO_EQUIPED);
+                SocketManager.GAME_SEND_OBJET_MOVE_PACKET(player, obj);
+            }
+        }
+        SocketManager.GAME_SEND_Im_PACKET(player, "154");
+    }
+
+    private void updateCorpulenceStat(GameObject obj) {
+        obj.getTxtStat().put(Constant.STATS_PETS_POIDS, Integer.toString(this.corpulence));
+    }
+
+    private void updateLifeStat(GameObject obj) {
+        obj.getTxtStat().put(Constant.STATS_PETS_PDV, Integer.toHexString(Math.max(this.pdv, 0)));
+    }
+
+    private void updateLastMeal(GameObject feed, GameObject obj) {
+        obj.getTxtStat().put(Constant.STATS_PETS_REPAS, Integer.toHexString(feed.getTemplate().getId()));
+    }
+
+    private boolean isForgotten(int maxHoursBetweenMeals) {
+        return this.lastEatDate + (maxHoursBetweenMeals * MILLIS_PER_HOUR) < System.currentTimeMillis();
+    }
+
+    private void applyForgottenMealPenalty(Player player, GameObject obj, int maxHoursBetweenMeals) {
+        int duration = Math.max(1, maxHoursBetweenMeals);
+        long elapsed = System.currentTimeMillis() - this.lastEatDate;
+        int missedMeals = (int) Math.floor(elapsed / (double) (duration * MILLIS_PER_HOUR));
+        if (missedMeals <= 0) {
+            missedMeals = 1;
+        }
+        this.corpulence -= missedMeals;
+        updateCorpulenceStat(obj);
+        this.lastEatDate = System.currentTimeMillis();
+        SocketManager.GAME_SEND_Im_PACKET(player, "025");
+    }
+
+    private boolean accumulateSoulStats(GameObject obj, Pet pet, Map<Integer, Integer> souls) {
+        boolean updated = false;
+        for (Entry<Integer, Integer> entry : souls.entrySet()) {
+            int soulId = entry.getKey();
+            int count = entry.getValue();
+            if (!pet.canEat(-1, -1, soulId)) {
+                continue;
+            }
+            int soulCount = obj.getSoulStat().getOrDefault(soulId, 0);
+            obj.getSoulStat().put(soulId, soulCount + count);
+            updated = true;
+        }
+        return updated;
+    }
+
+    private void recalculateSoulStats(GameObject obj, Pet pet) {
+        for (Entry<Integer, ArrayList<Map<Integer, Integer>>> statEntry : pet.getMonsters().entrySet()) {
+            int statId = statEntry.getKey();
+            int gainedPoints = calculateSoulPoints(obj, pet, statEntry.getValue());
+            if (gainedPoints <= 0) {
+                continue;
+            }
+            int maxStat = getMaxStat();
+            if (gainedPoints > maxStat) {
+                gainedPoints = maxStat;
+            }
+            int previous = obj.getStats().getEffects().getOrDefault(statId, 0);
+            if (previous > gainedPoints) {
+                gainedPoints = previous;
+            }
+            obj.getStats().getEffects().put(statId, gainedPoints);
+        }
+    }
+
+    private int calculateSoulPoints(GameObject obj, Pet pet, ArrayList<Map<Integer, Integer>> monsters) {
+        int total = 0;
+        for (Map<Integer, Integer> monsterRequirement : monsters) {
+            for (Entry<Integer, Integer> requirement : monsterRequirement.entrySet()) {
+                int monsterId = requirement.getKey();
+                int requiredCount = requirement.getValue();
+                if (requiredCount <= 0) {
+                    continue;
+                }
+                int available = obj.getSoulStat().getOrDefault(monsterId, 0);
+                if (available <= 0) {
+                    continue;
+                }
+                total += (available / requiredCount) * pet.getGain();
+            }
+        }
+        return total;
     }
 }
