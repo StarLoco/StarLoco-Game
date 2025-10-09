@@ -50,3 +50,30 @@ The JSON document includes the quest record plus arrays named
 `quest_steps`, `quest_objectives`, `npc_templates`, `npc_questions`,
 `npc_reponses_actions`, and `npcs`, along with a `related_ids` summary to
 see which identifiers were discovered in the dump.
+
+## `npc_sniffer.py`
+
+extract_npc_dialog_and_spawn.py
+
+Capture et extraction automatique des paquets Dofus :
+- Dialogue NPC : DC / DCK / DQ / DR / DV
+- Apparition NPC : GM|+<cell>;<dir>;0;<instanceId>;<templateId>;-4;<gfx>...
+
+Le script :
+1. Lance une capture avec tshark (ou relit un .pcap existant)
+2. Extrait et décode les payloads TCP
+3. Détecte :
+   - Les paquets de dialogue Dofus
+   - Les morceaux GM contenant des PNJ (motif ;0;<instanceId>;<templateId>;-4)
+4. Écrit un résumé clair dans npc_dialog.txt
+5. Enregistre le mapping des NPC dans npc_mapping.txt
+
+Example usage:
+
+```bash
+py npc_sniffer.py --iface "Ethernet" --server-ip 34.253.140.241 --port 443
+```
+
+Filters example for WireShark software : ip.addr == 34.253.140.242 && tcp.port == 443 && (tcp contains "GM|" || tcp contains "GM")
+
+
