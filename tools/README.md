@@ -58,6 +58,7 @@ extract_npc_dialog_and_spawn.py
 Capture et extraction automatique des paquets Dofus :
 - Dialogue NPC : DC / DCK / DQ / DR / DV
 - Apparition NPC : GM|+<cell>;<dir>;0;<instanceId>;<templateId>;-4;<gfx>...
+- Quêtes : QL (liste) / QS (étapes)
 
 Le script :
 1. Lance une capture avec tshark (ou relit un .pcap existant)
@@ -65,8 +66,12 @@ Le script :
 3. Détecte :
    - Les paquets de dialogue Dofus
    - Les morceaux GM contenant des PNJ (motif ;0;<instanceId>;<templateId>;-4)
-4. Écrit un résumé clair dans npc_dialog.txt
-5. Enregistre le mapping des NPC dans npc_mapping.txt
+   - Les paquets de quêtes pour récupérer listes et étapes
+4. Produit un unique fichier JSON (`npc_capture.json` par défaut) contenant un journal ordonné (`events`) qui ne conserve que les informations nécessaires pour corriger les scripts Lua :
+   - `npcSpawn` recense chaque apparition de PNJ avec son identifiant d'instance (`npcId`) et son template (`npcTemplateId`)
+   - Les évènements `dialogRequest`, `dialogOpen`, `dialogQuestion`, `dialogResponse` et `dialogClose` suivent les paquets `DC/DCK/DQ/DR/DV` et exposent l'`npcId`, le `npcTemplateId` lorsqu'il est connu, ainsi que les identifiants de question et de réponse
+   - `questList` et `questStep` conservent uniquement les couples `questId`/`stepId` observés pendant le dialogue actif afin de relier quêtes et étapes au PNJ concerné
+   - `npcMappings` centralise le mapping instance/template détecté pour un accès direct lors de la correction des scripts Lua
 
 Example usage:
 

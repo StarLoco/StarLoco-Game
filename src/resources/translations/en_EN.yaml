@@ -224,7 +224,8 @@ object.objectaction.tilemancredit.added: "You received #1 Tileman credit(s). Tot
 object.objectaction.tilemancredit.disabled: "Tileman mode is disabled."
 
 other.action.restat.carac: "You do not own the restorative orb."
-other.action.restat.carac.secondskill: "You can not restore your characteristics with power, you do not have scrolls."
+other.action.restat.carac.secondskill: "You cannot reset your characteristics with this power; no scrolls are applied."
+other.action.restat.carac.none: "You do not have any characteristics to reset."
 other.action.restat.ok: "You have just restored your features."
 other.action.apply.error.dopeul: "Dopel error, please warn us on the forum."
 other.action.apply.error.dopeul.join.lvl: "You have to be level 11 minimums to fight the temple dummies."

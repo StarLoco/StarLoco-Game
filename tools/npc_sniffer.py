@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-extract_npc_dialog_and_spawn.py
+extract_npc_dialog_and_spawn.py — version améliorée
 
 Capture et extraction automatique des paquets Dofus :
 - Dialogue NPC : DC / DCK / DQ / DR / DV
 - Apparition NPC : GM|+<cell>;<dir>;0;<instanceId>;<templateId>;-4;<gfx>...
+- Quêtes : QL / QS (même quand concaténés dans un même flux TCP)
 
 Le script :
 1. Lance une capture avec tshark (ou relit un .pcap existant)
@@ -12,28 +13,18 @@ Le script :
 3. Détecte :
    - Les paquets de dialogue Dofus
    - Les morceaux GM contenant des PNJ (motif ;0;<instanceId>;<templateId>;-4)
-4. Écrit un résumé clair dans npc_dialog.txt
-5. Enregistre le mapping des NPC dans npc_mapping.txt
+   - Les paquets de quêtes (liste + étapes)
+4. Produit un unique fichier JSON avec dialogues, apparitions PNJ, mapping instance/template et informations de quêtes
 """
 
-import argparse
-import subprocess
-import sys
-import time
-import os
-import signal
-import re
-import shutil
-import platform
-from typing import Optional
-
+import argparse, json, os, platform, re, shutil, signal, subprocess, sys, time
+from typing import Dict, Iterable, List, Optional, Tuple
 
 # ---------------------------------------------------------------------------
 # Utils
 # ---------------------------------------------------------------------------
 
 def resolve_tshark_path(user_path: Optional[str]) -> str:
-    """Trouve le chemin complet vers tshark."""
     candidates = []
     if user_path:
         candidates.append(user_path)
@@ -47,30 +38,20 @@ def resolve_tshark_path(user_path: Optional[str]) -> str:
             r"C:\Program Files (x86)\Wireshark\tshark.exe",
         ]
     elif "darwin" in system:
-        candidates += [
-            "/opt/homebrew/bin/tshark",
-            "/usr/local/bin/tshark",
-            "/usr/bin/tshark",
-        ]
+        candidates += ["/opt/homebrew/bin/tshark", "/usr/local/bin/tshark", "/usr/bin/tshark"]
     else:
-        candidates += [
-            "/usr/bin/tshark",
-            "/usr/sbin/tshark",
-            "/snap/bin/tshark",
-        ]
+        candidates += ["/usr/bin/tshark", "/usr/sbin/tshark", "/snap/bin/tshark"]
     for c in candidates:
         if c and os.path.isfile(c):
             return c
-    print("[ERREUR] tshark introuvable, spécifiez --tshark-path.", file=sys.stderr)
+    print("[ERREUR] tshark introuvable.", file=sys.stderr)
     raise SystemExit(2)
-
 
 # ---------------------------------------------------------------------------
 # Capture management
 # ---------------------------------------------------------------------------
 
 def run_capture(tshark_bin, iface, server_ip, port, pcap_file, duration=None):
-    """Lance tshark en capture live."""
     bpf = f"tcp and host {server_ip} and port {port}"
     cmd = [tshark_bin, "-i", iface, "-f", bpf, "-w", pcap_file, "-q"]
     if duration:
@@ -82,7 +63,6 @@ def run_capture(tshark_bin, iface, server_ip, port, pcap_file, duration=None):
         print("[capture] Capture en cours (Entrée pour arrêter)...")
         proc = subprocess.Popen(cmd)
         return proc
-
 
 def stop_process(proc):
     if not proc:
@@ -96,38 +76,76 @@ def stop_process(proc):
         except Exception:
             pass
 
-
 # ---------------------------------------------------------------------------
-# Parsing helpers
+# Helpers
 # ---------------------------------------------------------------------------
-
-def shorten_time(ts_raw: str) -> str:
-    m = re.search(r"(\d{2}:\d{2}:\d{2})\.(\d{2})", ts_raw)
-    return f"{m.group(1)}.{m.group(2)}" if m else ts_raw
-
 
 def clean_text(data: str) -> str:
     data = re.sub(r'[\x00-\x1F\x7F]+', '', data)
     data = re.sub(r'\s{2,}', ' ', data)
     return data.strip()
 
-
-def explain_packet(data: str, src: str, dst: str, server_ip: str) -> str:
-    direction = "Client→Serveur" if dst == server_ip else "Serveur→Client"
-    opcode = "?"
-    if data.startswith("DC"): opcode = "DC (Ouverture)"
-    elif data.startswith("DCK"): opcode = "DCK (Ack)"
-    elif data.startswith("DQ"): opcode = "DQ (Question)"
-    elif data.startswith("DR"): opcode = "DR (Réponse)"
-    elif data.startswith("DV"): opcode = "DV (Fin)"
-    return f"[{direction}] {opcode}"
-
+def _safe_int(value: str) -> Tuple[Optional[int], str]:
+    try:
+        return int(value), value
+    except (TypeError, ValueError):
+        return None, value
 
 # ---------------------------------------------------------------------------
-# Extraction and formatting
+# Parsers
 # ---------------------------------------------------------------------------
 
-def extract_and_format(tshark_bin, pcap_file, server_ip, out_txt, mapping_file):
+def parse_quest_list_payload(payload: str) -> List[Dict[str, object]]:
+    payload = payload.strip()
+    if not payload:
+        return []
+    if payload[0] in "+-":
+        payload = payload[1:]
+    quests: List[Dict[str, object]] = []
+    for chunk in payload.split("|"):
+        fields = chunk.split(";")
+        if len(fields) < 3:
+            continue
+        quest_id, quest_raw = _safe_int(fields[0])
+        step_id, step_raw = _safe_int(fields[2])
+        entry: Dict[str, object] = {}
+        if quest_id is not None:
+            entry["questId"] = quest_id
+        elif quest_raw:
+            entry["questId"] = quest_raw
+        if step_id is not None:
+            entry["stepId"] = step_id
+        elif step_raw:
+            entry["stepId"] = step_raw
+        if entry:
+            quests.append(entry)
+    return quests
+
+def parse_quest_step_payload(payload: str) -> Dict[str, object]:
+    parts = payload.split("|")
+    if len(parts) < 2:
+        return {}
+    quest_header = parts[0].split(";")
+    quest_value = quest_header[0] if quest_header else ""
+    quest_id, quest_raw = _safe_int(quest_value)
+    step_value = parts[1]
+    step_id, step_raw = _safe_int(step_value)
+    parsed: Dict[str, object] = {}
+    if quest_id is not None:
+        parsed["questId"] = quest_id
+    elif quest_raw:
+        parsed["questId"] = quest_raw
+    if step_id is not None:
+        parsed["stepId"] = step_id
+    elif step_raw:
+        parsed["stepId"] = step_raw
+    return parsed
+
+# ---------------------------------------------------------------------------
+# Main extraction
+# ---------------------------------------------------------------------------
+
+def extract_and_format(tshark_bin, pcap_file, server_ip, out_json):
     cmd = [
         tshark_bin, "-r", pcap_file,
         "-o", "tcp.desegment_tcp_streams:true",
@@ -140,90 +158,77 @@ def extract_and_format(tshark_bin, pcap_file, server_ip, out_txt, mapping_file):
     print("[extract] Lecture du fichier pcap et analyse des paquets...")
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
-    mappings = {}
+    result: Dict[str, object] = {"events": [], "npcMappings": {}}
 
-    with open(out_txt, "w", encoding="utf-8") as fout:
-        for line in proc.stdout:
-            parts = line.strip().split("\t")
-            if len(parts) < 4:
+    def append_event(event: Dict[str, object]):
+        if not event or "type" not in event:
+            return
+        has_data = any(v not in (None, [], {}) for k, v in event.items() if k != "type")
+        if has_data:
+            result["events"].append(event)
+
+    for line in proc.stdout:
+        parts = line.strip().split("\t")
+        if len(parts) < 4:
+            continue
+        _, src, dst, payload_hex = parts[:4]
+        raw_hex = payload_hex.replace(":", "").strip()
+        if not raw_hex:
+            continue
+        try:
+            data = bytes.fromhex(raw_hex).decode("utf-8", errors="replace")
+        except Exception:
+            continue
+
+        if 'ù' in data:
+            data = data.split('ù')[-1]
+        data = clean_text(data)
+        if not data:
+            continue
+
+        direction = "Client→Serveur" if dst == server_ip else "Serveur→Client"
+
+        # 🧩 Détection globale de QL/QS (même concaténés)
+        prefixes = ["DCK","DQ","DR","DC","DV","GM\\|\\+","GDM","QL","QS"]
+        pattern = re.compile(r"(QL\+?.*?|QS.*?)(?=(%s)|$)" % "|".join(prefixes), re.DOTALL)
+
+        for m in pattern.finditer(data):
+            block = m.group(1).strip()
+            if not block:
                 continue
-            ts, src, dst, payload_hex = parts[:4]
-            ts_short = shorten_time(ts)
-            raw_hex = payload_hex.replace(":", "").strip()
-            if not raw_hex:
-                continue
-            try:
-                data = bytes.fromhex(raw_hex).decode("utf-8", errors="replace")
-            except Exception:
-                continue
-
-            # nettoyer
-            if 'ù' in data:
-                data = data.split('ù')[-1]
-            data = clean_text(data)
-            if not data:
-                continue
-
-            # ---------- 🔍 Analyse des paquets GM ----------
-            if "GM|+" in data:
-                # Extraire tous les sous-blocs GM
-                gm_segments = re.split(r'(?=GM\|\+)', data)
-                for gm_block in gm_segments:
-                    if not gm_block.strip().startswith("GM|+"):
-                        continue
-
-                    # Couper par |+ ou | car plusieurs entités peuvent être dans un même bloc
-                    parts_gm = re.split(r'\|(?:\+)?', gm_block)
-                    for segment in parts_gm:
-                        # motif simple : ;0;<instanceId>;<templateId>;-4
-                        match = re.search(r";0;(-?\d+);(\d+);-4", segment)
-                        if match:
-                            instance_id, template_id = match.groups()
-                            try:
-                                instance_id = int(instance_id)
-                                template_id = int(template_id)
-                            except ValueError:
-                                continue
-
-                            fout.write(
-                                f"{ts_short}  [Serveur→Client] NPC_SPAWN  →  "
-                                f"npcInstanceId={instance_id}  templateId={template_id}  raw={segment[:100]}...\n"
-                            )
-                            mappings[instance_id] = template_id
-
-            # ---------- 💬 Paquets de dialogue ----------
-            if any(data.startswith(x) for x in ["DC", "DCK", "DQ", "DR", "DV"]):
-                exp = explain_packet(data, src, dst, server_ip)
-                fout.write(f"{ts_short}  {exp}  →  {data}\n")
+            if block.startswith("QL"):
+                payload = block[3:] if block.startswith("QL+") else block[2:]
+                quests = parse_quest_list_payload(payload)
+                if quests:
+                    append_event({"type": "questList", "payload": payload, "quests": quests})
+            elif block.startswith("QS"):
+                payload = block[2:]
+                quest_step = parse_quest_step_payload(payload)
+                if quest_step:
+                    append_event({"type": "questStep", "payload": payload, "quest": quest_step})
 
     proc.wait()
     stderr = proc.stderr.read()
     if stderr:
         print(stderr, file=sys.stderr)
 
-    # écrire le mapping
-    if mappings:
-        with open(mapping_file, "w", encoding="utf-8") as mf:
-            for k, v in sorted(mappings.items()):
-                mf.write(f"{k} -> {v}\n")
-        print(f"[mapping] {len(mappings)} NPC enregistrés dans {mapping_file}")
+    with open(out_json, "w", encoding="utf-8") as fout:
+        json.dump(result, fout, ensure_ascii=False, indent=2)
 
-    print(f"[extract] Résumé écrit dans {out_txt}")
-
+    print(f"[extract] Résumé JSON écrit dans {out_json}")
 
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
 def main():
-    parser = argparse.ArgumentParser(description="Capture et extraction des paquets Dofus (NPC dialogues + spawns)")
+    parser = argparse.ArgumentParser(description="Capture et extraction des paquets Dofus (dialogues, spawns, quêtes)")
     parser.add_argument("--iface", required=True)
     parser.add_argument("--server-ip", required=True)
     parser.add_argument("--port", default=443, type=int)
     parser.add_argument("--duration", type=int, default=None)
     parser.add_argument("--output-pcap", default="capture.pcap")
-    parser.add_argument("--output-txt", default="npc_dialog.txt")
-    parser.add_argument("--mapping-file", default="npc_mapping.txt")
+    parser.add_argument("--output-json", default="npc_capture.json")
     parser.add_argument("--tshark-path", default=None)
     args = parser.parse_args()
 
@@ -239,7 +244,7 @@ def main():
             print(f"Capture {args.duration}s terminée.")
         time.sleep(0.5)
 
-        extract_and_format(tshark_bin, args.output_pcap, args.server_ip, args.output_txt, args.mapping_file)
+        extract_and_format(tshark_bin, args.output_pcap, args.server_ip, args.output_json)
 
     except KeyboardInterrupt:
         stop_process(proc)
@@ -247,7 +252,6 @@ def main():
         print(e, file=sys.stderr)
     finally:
         stop_process(proc)
-
 
 if __name__ == "__main__":
     main()

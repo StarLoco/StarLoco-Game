@@ -222,9 +222,10 @@ object.objectaction.apply.prisme.error.area: "¡La alineación de esta subzona e
 object.objectaction.tilemancredit.added: "Recebeste #1 crédito(s) Tileman. Total: #2."
 object.objectaction.tilemancredit.disabled: "O modo Tileman está desativado."
 
-other.action.restat.carac: "No eres dueño del orbe restaurador."
-other.action.restat.carac.secondskill: "No puedes restaurar tus características con potencia, no tienes scroll."
-other.action.restat.ok: "Acabas de restaurar tus características."
+other.action.restat.carac: "Não és dono do orbe restaurador."
+other.action.restat.carac.secondskill: "Não podes redefinir as tuas características com este poder: não tens pergaminhos aplicados."
+other.action.restat.carac.none: "Não tens características para redefinir."
+other.action.restat.ok: "Acabaste de redefinir as tuas características."
 other.action.apply.error.dopeul: "Error de Dopel, avísanos en el foro."
 other.action.apply.error.dopeul.join.lvl: "Tienes que tener el nivel 11 mínimo para luchar contra los maniquíes de templo."
 other.action.apply.error.dopeul.join.day: "Tienes que esperar 24 horas para poder luchar contra este Dopel."

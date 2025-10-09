@@ -386,45 +386,71 @@ public class GameClient {
                 Constant.STATS_ADD_AGIL,
                 Constant.STATS_ADD_INTE
         };
+        final int parchmentCap = 101;
 
-        final boolean hasScrollValues = parchmentStats.getEffect(Constant.STATS_ADD_VITA) != 0
-                || parchmentStats.getEffect(Constant.STATS_ADD_SAGE) != 0
-                || parchmentStats.getEffect(Constant.STATS_ADD_FORC) != 0
-                || parchmentStats.getEffect(Constant.STATS_ADD_CHAN) != 0
-                || parchmentStats.getEffect(Constant.STATS_ADD_AGIL) != 0
-                || parchmentStats.getEffect(Constant.STATS_ADD_INTE) != 0
-                || baseStats.getEffect(Constant.STATS_ADD_CHAN) != 0;
+        boolean hasScrollValues = false;
+        boolean atScrollCap = true;
+        boolean hasAllocatedStats = false;
+
+        for (int statId : trackedStats) {
+            if (parchmentStats.getEffect(statId) != 0) {
+                hasScrollValues = true;
+            }
+
+            final int baseValue = baseStats.getEffect(statId);
+            if (baseValue != parchmentCap) {
+                atScrollCap = false;
+            }
+            if (baseValue != 0) {
+                hasAllocatedStats = true;
+            }
+        }
+
+        boolean updated = false;
 
         if (hasScrollValues) {
             for (int statId : trackedStats) {
                 final int current = baseStats.getEffect(statId);
                 final int target = parchmentStats.getEffect(statId);
-                baseStats.addOneStat(statId, target - current);
-            }
-            refundCharacteristicCapital();
-        } else {
-            final int parchmentCap = 101;
-            boolean atCap = true;
-            for (int statId : trackedStats) {
-                if (baseStats.getEffect(statId) != parchmentCap) {
-                    atCap = false;
-                    break;
+                if (current != target) {
+                    baseStats.addOneStat(statId, target - current);
                 }
             }
-
-            if (!atCap) {
-                this.player.sendMessage(this.player.getLang().trans("other.action.restat.carac.secondskill"));
-                return;
-            }
-
+            updated = true;
+        } else if (atScrollCap) {
             for (int statId : trackedStats) {
                 final int current = baseStats.getEffect(statId);
-                baseStats.addOneStat(statId, parchmentCap - current);
-                parchmentStats.addOneStat(statId, parchmentCap);
+                if (current != parchmentCap) {
+                    baseStats.addOneStat(statId, parchmentCap - current);
+                }
+
+                final int parchmentValue = parchmentStats.getEffect(statId);
+                if (parchmentValue != parchmentCap) {
+                    parchmentStats.addOneStat(statId, parchmentCap - parchmentValue);
+                }
             }
-            refundCharacteristicCapital();
+            updated = true;
+        } else if (hasAllocatedStats) {
+            for (int statId : trackedStats) {
+                final int current = baseStats.getEffect(statId);
+                if (current != 0) {
+                    baseStats.addOneStat(statId, -current);
+                }
+
+                final int parchmentValue = parchmentStats.getEffect(statId);
+                if (parchmentValue != 0) {
+                    parchmentStats.addOneStat(statId, -parchmentValue);
+                }
+            }
+            updated = true;
         }
 
+        if (!updated) {
+            this.player.sendMessage(this.player.getLang().trans("other.action.restat.carac.none"));
+            return;
+        }
+
+        refundCharacteristicCapital();
         SocketManager.GAME_SEND_STATS_PACKET(this.player);
         DatabaseManager.get(PlayerData.class).update(this.player);
         this.player.sendMessage(this.player.getLang().trans("other.action.restat.ok"));

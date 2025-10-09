@@ -223,7 +223,8 @@ object.objectaction.tilemancredit.added: "Has recibido #1 crédito(s) Tileman. T
 object.objectaction.tilemancredit.disabled: "El modo Tileman está desactivado."
 
 other.action.restat.carac: "No eres dueño del orbe restaurador."
-other.action.restat.carac.secondskill: "No puedes restaurar tus características con potencia, no tienes scroll."
+other.action.restat.carac.secondskill: "No puedes restablecer tus características con este poder: no tienes pergaminos aplicados."
+other.action.restat.carac.none: "No tienes características que restablecer."
 other.action.restat.ok: "Acabas de restaurar tus características."
 other.action.apply.error.dopeul: "Error de Dopel, avísanos en el foro."
 other.action.apply.error.dopeul.join.lvl: "Tienes que tener el nivel 11 mínimo para luchar contra los maniquíes de templo."
