@@ -10,7 +10,10 @@ Example invocation from the project root:
 
 ```bash
 python tools/import_npc_sales.py
+python tools/import_npc_sales.py [path/to/custom/game.sql]
 ```
+
+If you omit the optional path the script falls back to `db-init/game.sql`.
 
 ## `import_npc_trades.py`
 
@@ -20,6 +23,30 @@ Run it with:
 
 ```bash
 python tools/import_npc_trades.py
+python tools/import_npc_trades.py [path/to/custom/game.sql]
 ```
 
+When the argument is left out the importer reads from the default `db-init/game.sql` dump.
+
+
 Both scripts rely on the legacy SQL dump being up to date and will report how many files were touched once the import completes.
+
+## `export_quest_data.py`
+
+Reads `db-init/game.sql` locally and extracts everything tied to a single
+quest ID: the quest row itself, all referenced `quest_step` and
+`quest_objective` entries, and the NPC templates, questions, responses, and
+spawn points that reference the quest. The result is written as a JSON
+bundle so you can audit or port the Lua implementation without combing
+through SQL by hand or connecting to MySQL.
+
+Example usage:
+
+```bash
+python tools/export_quest_data.py 3 --output quest-3.json
+```
+
+The JSON document includes the quest record plus arrays named
+`quest_steps`, `quest_objectives`, `npc_templates`, `npc_questions`,
+`npc_reponses_actions`, and `npcs`, along with a `related_ids` summary to
+see which identifiers were discovered in the dump.

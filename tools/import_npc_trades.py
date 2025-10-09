@@ -1,8 +1,9 @@
 import ast
+import argparse
 import re
 from pathlib import Path
 
-DB_PATH = Path('db-init/game.sql')
+DEFAULT_DB_PATH = Path('db-init/game.sql')
 NPC_ROOT = Path('scripts/data/npcs')
 
 values_pattern = re.compile(r"INSERT INTO `npc_template` VALUES \((.*?)\);", re.S)
@@ -121,9 +122,9 @@ def parse_values(chunk: str):
         return None
 
 
-def extract_trades():
+def extract_trades(db_path: Path):
     data = {}
-    sql = DB_PATH.read_text(encoding='utf-8')
+    sql = db_path.read_text(encoding='utf-8')
     for match in values_pattern.finditer(sql):
         values = parse_values(match.group(1))
         if not values:
@@ -216,7 +217,22 @@ def inject_trades(text: str, trades):
 
 
 def main():
-    trades_map = extract_trades()
+    parser = argparse.ArgumentParser(
+        description='Import NPC trade data from a legacy SQL dump into Lua files.'
+    )
+    parser.add_argument(
+        'sql_file',
+        nargs='?',
+        default=DEFAULT_DB_PATH,
+        type=Path,
+        help='Path to the SQL file containing npc_template data (default: %(default)s)',
+    )
+    args = parser.parse_args()
+
+    if not args.sql_file.exists():
+        parser.error(f'SQL file not found: {args.sql_file}')
+
+    trades_map = extract_trades(args.sql_file)
     npc_files = find_npc_files()
     updated = []
     for npc_id, paths in npc_files.items():
