@@ -109,6 +109,7 @@ Objects.CardRecycler = RegisterIODef(130, JobToolsObjectType, {188})
 Objects.MagicTable = RegisterIODef(131, JobToolsObjectType, {189})
 
 
+Objects.KwakereNest = RegisterIODef(1330, NoMenuObjectType, {0})
 Objects.GuildCreationAltar = RegisterIODef(132, NoMenuObjectType, {0})
 
 -- NoMenu Objects

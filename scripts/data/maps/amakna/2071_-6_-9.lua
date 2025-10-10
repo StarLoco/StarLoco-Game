@@ -74,3 +74,13 @@ map.onMovementEnd = {
 }
 
 
+
+map.onObjectUse = {
+	[312] = function(p, skillId)
+		if skillId ~= 0 then
+			return false
+		end
+
+		return useKwakereNest(p)
+	end,
+}

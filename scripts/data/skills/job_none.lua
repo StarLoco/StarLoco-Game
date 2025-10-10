@@ -46,6 +46,31 @@ local function ensureTrunkHouse(p, trunk)
     return trunkHouse
 end
 
+local KWAKERE_MONSTERS = {
+    [2067] = 272,
+    [2068] = 271,
+    [2071] = 269,
+    [2072] = 270,
+}
+
+local function kwakereMonsterId(mapId)
+    return KWAKERE_MONSTERS[mapId] or 269
+end
+
+function useKwakereNest(p)
+    local map = p:map()
+    if not map then return false end
+
+    local monsterId = kwakereMonsterId(map:id())
+    if not monsterId then return false end
+
+    p:forceFight({p:cell(), {
+        {monsterId, {1}}
+    }})
+
+    return true
+end
+
 -- No skill object use
 SKILLS[0] = function(p, cellID)
     -- print("SKILL 0 USED", p:name(), cellID)
