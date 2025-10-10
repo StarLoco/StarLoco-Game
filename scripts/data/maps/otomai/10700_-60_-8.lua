@@ -25,3 +25,8 @@ map.onMovementEnd = {
 }
 
 
+map.animations = {
+	[328] = AnimatedObjects.KralaDoor,
+}
+
+

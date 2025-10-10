@@ -7,6 +7,7 @@ RegisterAdminCommand("GON", "[Pseudo]", "Permet de se téléporter à un joueur.
 RegisterAdminCommand("TP", "[mapId] [cellId]", "Permet de se téléporter à un endroit précis.")
 RegisterAdminCommand("TILEMANDEFAULTADD", "[mapId]", "Add mapId to tileman defaults.")
 RegisterAdminCommand("TILEMANCREDITS", "[quantité] [Pseudo]", "Ajoute des crédits Tileman au joueur ciblé.")
+RegisterAdminCommand("KRALA", "[open|close|status]", "Ouvre ou ferme manuellement la porte du Kralamour.")
 RegisterAdminCommand("KICKFIGHT", "[Pseudo]", "Expulse le joueur du combat.")
 RegisterAdminCommand("DEBUG", "[Pseudo]", "Téléporte le joueur à son point de sauvegarde.")
 RegisterAdminCommand("WHO", "", "Permet d'avoir la liste de 30 connectés maximum.")

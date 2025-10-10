@@ -108,6 +108,39 @@ public class CommandAdmin extends AdminUser {
             challenge.fightStart();
             SocketManager.GAME_SEND_CHALLENGE_FIGHT(this.getPlayer().getFight(), 1, challenge.parseToPacket());
             return;
+        } else if (command.equalsIgnoreCase("KRALA")) {
+            if (infos.length < 2) {
+                this.sendMessage("Usage : KRALA open|close|status");
+                return;
+            }
+
+            GameMap kralaMap = World.world.getMap(10700);
+            if (kralaMap == null) {
+                this.sendMessage("La carte du Kralamour est introuvable.");
+                return;
+            }
+
+            String action = infos[1].toLowerCase();
+            switch (action) {
+                case "open":
+                case "ouvrir":
+                    kralaMap.openKrala();
+                    this.sendMessage("La porte du Kralamour est maintenant ouverte.");
+                    break;
+                case "close":
+                case "fermer":
+                case "ferme":
+                    kralaMap.closeKrala();
+                    this.sendMessage("La porte du Kralamour est maintenant fermée.");
+                    break;
+                case "status":
+                    this.sendMessage("La porte du Kralamour est actuellement " + (kralaMap.isKralaDoorOpen() ? "ouverte" : "fermée") + ".");
+                    break;
+                default:
+                    this.sendMessage("Usage : KRALA open|close|status");
+                    break;
+            }
+            return;
         } else if (command.equalsIgnoreCase("HELP")) {
             String cmd = infos.length == 2 ? infos[1] : "";
 

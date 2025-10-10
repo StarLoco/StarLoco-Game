@@ -136,6 +136,10 @@ public class GameMap {
         }
     };
 
+    private static final int KRALA_MAP_ID = 10700;
+    private static final int KRALA_DOOR_CELL = 328;
+    private static final int[] KRALA_WALKABLE_CELLS = {271, 285, 286, 300};
+
     private final SMap scriptVal;
 
     public final ScriptMapData data;
@@ -144,6 +148,7 @@ public class GameMap {
 
     private final int maxTeam = 0;
     private boolean isMute = false;
+    private boolean kralaDoorOpen = false;
     private final MountPark mountPark;
     public final CellsDataProvider.CellsDataOverride cellsData;
     private final List<GameCase> cases;
@@ -183,6 +188,10 @@ public class GameMap {
 
         this.refreshInteractiveObjects();
         this.refreshSpawns();
+
+        if (this.data.id == KRALA_MAP_ID) {
+            setKralaDoorState(false, true);
+        }
     }
 
     public void refreshInteractiveObjects() {
@@ -709,6 +718,63 @@ public class GameMap {
                 .stream()
                 .map(e -> new Pair<>(e.getKey(), data.animations.get(e.getKey()).frames.get(e.getValue())))
         );
+    }
+
+    private void setKralaDoorState(boolean open, boolean forceUpdate) {
+        if (this.data.id != KRALA_MAP_ID) {
+            return;
+        }
+
+        if (!forceUpdate && this.kralaDoorOpen == open) {
+            return;
+        }
+
+        int targetMovement = open ? 4 : 0;
+        Map<String, Integer> movementOverride = Collections.singletonMap("movement", targetMovement);
+        for (int cellId : KRALA_WALKABLE_CELLS) {
+            if (this.cellsData.applyOverrides(cellId, movementOverride)) {
+                SocketManager.GAME_SEND_GDC_PACKET_TO_MAP(this, cellId, true);
+            }
+        }
+
+        if (this.data.animations.containsKey(KRALA_DOOR_CELL)) {
+            setAnimationState(KRALA_DOOR_CELL, open ? "ready" : "notready");
+        }
+
+        SocketManager.GAME_SEND_ACTION_TO_DOOR(this, KRALA_DOOR_CELL, open);
+        this.kralaDoorOpen = open;
+    }
+
+    public void openKrala() {
+        if (this.data.id != KRALA_MAP_ID) {
+            return;
+        }
+
+        if (!this.kralaDoorOpen) {
+            SocketManager.GAME_SEND_Im_PACKET_TO_ALL("1223;La porte du Kralamour vient d'être ouverte ! Faites vite, elle restera ouverte pendant 1 heure.");
+        }
+
+        setKralaDoorState(true, false);
+    }
+
+    public void openKrala2() {
+        if (this.data.id != KRALA_MAP_ID) {
+            return;
+        }
+
+        setKralaDoorState(true, false);
+    }
+
+    public void closeKrala() {
+        if (this.data.id != KRALA_MAP_ID) {
+            return;
+        }
+
+        setKralaDoorState(false, false);
+    }
+
+    public boolean isKralaDoorOpen() {
+        return this.kralaDoorOpen;
     }
 
     private static class RespawnGroup {
