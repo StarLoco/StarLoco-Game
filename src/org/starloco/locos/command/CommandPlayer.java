@@ -30,6 +30,9 @@ import java.util.concurrent.TimeUnit;
 public class CommandPlayer {
 
     private static final int MAX_PARTY_MEMBERS = 8;
+    private static final short ASTRUB_MAP_ID = 7411;
+    private static final int ASTRUB_CELL_ID = 311;
+    private static final long ASTRUB_COMMAND_COOLDOWN_MS = TimeUnit.HOURS.toMillis(1);
     public final static String canal = "Général";
     static boolean canalMute = false;
 
@@ -313,7 +316,18 @@ public class CommandPlayer {
         int mapId = player.getCurMap().getId();
         if (player.isInPrison() || player.cantTP() || player.getFight() != null || Config.gameServerId == 22)
             return true;
-        player.teleport((short) 952, 250);
+        long now = System.currentTimeMillis();
+        long remaining = player.getLastAstrubCommand() + ASTRUB_COMMAND_COOLDOWN_MS - now;
+        if (remaining > 0) {
+            long minutes = TimeUnit.MILLISECONDS.toMinutes(remaining);
+            long seconds = TimeUnit.MILLISECONDS.toSeconds(remaining) - TimeUnit.MINUTES.toSeconds(minutes);
+            player.sendMessage(player.getLang().trans("command.commandplayer.astrub.cooldown",
+                    String.valueOf(minutes),
+                    String.valueOf(seconds)));
+            return true;
+        }
+        player.teleport(ASTRUB_MAP_ID, ASTRUB_CELL_ID);
+        player.setLastAstrubCommand(now);
 
         final Party party = player.getParty();
         if(party != null && party.getMaster() != null && party.getMaster().getName().equals(player.getName())) {
@@ -321,7 +335,7 @@ public class CommandPlayer {
                 if (slave.getCurMap().getId() == mapId) {
                     if (!player.isInPrison() && !player.cantTP())
                         if (player.getFight() == null)
-                            slave.teleport((short) 952, 250);
+                            slave.teleport(ASTRUB_MAP_ID, ASTRUB_CELL_ID);
                 }
             });
             if (player.getCurMap() != null) {

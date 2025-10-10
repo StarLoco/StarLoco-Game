@@ -111,6 +111,7 @@ public class Player implements Scripted<SPlayer>, Actor {
     public ArrayList<Integer> thisCases = new ArrayList<>();
     public boolean mpToTp = false;
     public boolean noall = false;
+    private long lastAstrubCommand;
     private int id;
     private String name;
     private int sexe;
@@ -6356,6 +6357,15 @@ public class Player implements Scripted<SPlayer>, Actor {
         SocketManager.GAME_SEND_SPELL_LIST(this);
         SocketManager.GAME_SEND_STATS_PACKET(this);
         SocketManager.GAME_SEND_ALTER_GM_PACKET(this.curMap, this);
+    }
+
+
+    public long getLastAstrubCommand() {
+        return lastAstrubCommand;
+    }
+
+    public void setLastAstrubCommand(long lastAstrubCommand) {
+        this.lastAstrubCommand = lastAstrubCommand;
     }
 
 
