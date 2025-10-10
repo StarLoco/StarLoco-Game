@@ -4813,6 +4813,15 @@ public class Player implements Scripted<SPlayer>, Actor {
                     obj.setPosition(Constant.ITEM_POS_NO_EQUIPED);
                 }
             } else if (obj.getPosition() == Constant.ITEM_POS_FAMILIER) {
+                boolean isValidPet = obj.getTemplate().getType() == Constant.ITEM_TYPE_FAMILIER
+                        && !obj.getTxtStat().isEmpty()
+                        && World.world.getPetsEntry(obj.getGuid()) != null;
+
+                if (!isValidPet) {
+                    obj.setPosition(Constant.ITEM_POS_NO_EQUIPED);
+                    continue;
+                }
+
                 if (isFirstFA) {
                     isFirstFA = false;
                 } else {
