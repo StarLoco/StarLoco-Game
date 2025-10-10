@@ -1977,11 +1977,7 @@ public class Player implements Scripted<SPlayer>, Actor {
             SocketManager.GAME_SEND_JX_PACKET(this, list);
             //Packet JO (Job Option)
             SocketManager.GAME_SEND_JO_PACKET(this, list);
-            GameObject obj = getObjetByPos(Constant.ITEM_POS_ARME);
-            if (obj != null)
-                for (JobStat sm : list)
-                    if (sm.getTemplate().isValidTool(obj.getTemplate().getId()))
-                        SocketManager.GAME_SEND_OT_PACKET(getAccount().getGameClient(), sm.getTemplate().getId());
+            this.refreshJobToolAvailability();
         }
 
         SocketManager.GAME_SEND_ALIGNEMENT(client, alignment);
@@ -2713,6 +2709,7 @@ public class Player implements Scripted<SPlayer>, Actor {
                 SocketManager.GAME_SEND_Im_PACKET(this, "021;" + item.getQuantity() + "~" + item.getTemplate());
             }
         }
+        this.refreshJobToolAvailability();
     }
 
     public boolean addObjetSimiler(GameObject objet, boolean hasSimiler, int oldID) {
@@ -2807,6 +2804,7 @@ public class Player implements Scripted<SPlayer>, Actor {
         synchronized(objects) {
             objects.remove(guid);
         }
+        this.refreshJobToolAvailability();
     }
 
     public void removeItem(int guid, int nombre, boolean send,
@@ -2841,6 +2839,7 @@ public class Player implements Scripted<SPlayer>, Actor {
         }
 
         SocketManager.GAME_SEND_Ow_PACKET(this);
+        this.refreshJobToolAvailability();
     }
 
     public void deleteItem(int guid) {
@@ -3071,10 +3070,7 @@ public class Player implements Scripted<SPlayer>, Actor {
             //Packet JO (Job Option)
             SocketManager.GAME_SEND_JO_PACKET(this, list);
 
-            GameObject obj = getObjetByPos(Constant.ITEM_POS_ARME);
-            if (obj != null)
-                if (sm.getTemplate().isValidTool(obj.getTemplate().getId()))
-                    SocketManager.GAME_SEND_OT_PACKET(getAccount().getGameClient(), m.getId());
+            this.refreshJobToolAvailability();
         }
         return pos;
     }
@@ -3966,6 +3962,49 @@ public class Player implements Scripted<SPlayer>, Actor {
 
     public List<Job> getJobs() {
         return Collections.unmodifiableList(_metiers.values().stream().map(JobStat::getTemplate).collect(Collectors.toList()));
+    }
+
+    public Optional<GameObject> findJobTool(Job job) {
+        if (job == null) {
+            return Optional.empty();
+        }
+
+        return this.objects.values().stream()
+                .filter(Objects::nonNull)
+                .filter(obj -> obj.getTemplate() != null)
+                .filter(obj -> job.isValidTool(obj.getTemplate().getId()))
+                .sorted(Comparator.comparingInt(obj -> obj.getPosition() == Constant.ITEM_POS_NO_EQUIPED ? 1 : 0))
+                .findFirst();
+    }
+
+    public Optional<GameObject> findJobTool(int jobId) {
+        return Optional.ofNullable(World.world.getMetier(jobId))
+                .flatMap(this::findJobTool);
+    }
+
+    public boolean ownsToolForJob(Job job) {
+        return findJobTool(job).isPresent();
+    }
+
+    public void refreshJobToolAvailability() {
+        if (!isOnline)
+            return;
+
+        GameClient client = getAccount() == null ? null : getAccount().getGameClient();
+        if (client == null)
+            return;
+
+        boolean any = false;
+        for (JobStat jobStat : _metiers.values()) {
+            if (!ownsToolForJob(jobStat.getTemplate()))
+                continue;
+
+            SocketManager.GAME_SEND_OT_PACKET(client, jobStat.getTemplate().getId());
+            any = true;
+        }
+
+        if (!any)
+            SocketManager.GAME_SEND_OT_PACKET(client, -1);
     }
 
     public Map<Integer, JobStat> getMetiers() {
@@ -6218,22 +6257,15 @@ public class Player implements Scripted<SPlayer>, Actor {
         for (Player player : this.getCurMap().getPlayers()) {
             if(player == null) continue;
 
-            GameObject object = player.getObjetByPos(Constant.ITEM_POS_ARME);
-            if (object == null) {
-                if (unequip) {
-                    for(Player target : this.getCurMap().getPlayers())
-                        target.send("EW+" + player.getId() + "|");
-                }
-                continue;
-            }
-            int toolID = object.getTemplate().getId();
-
             List<Integer> availableSkills = new ArrayList<>();
+            boolean hasTool = false;
             for (Job job : player.getJobs()) {
                 if (job.getSkills().isEmpty())
                     continue;
-                if (!job.isValidTool(toolID))
+                Optional<GameObject> tool = player.findJobTool(job);
+                if (!tool.isPresent())
                     continue;
+                hasTool = true;
 
                 // Compute list of skills this player can use on this map
                 this.getCurMap().data.interactiveObjects().values().stream()
@@ -6241,6 +6273,14 @@ public class Player implements Scripted<SPlayer>, Actor {
                     .filter(Objects::nonNull)   // Make sure we have one
                     .flatMap(List::stream)  // Group all possible skills from all objects in one list
                     .forEach(availableSkills::add);
+            }
+
+            if (!hasTool) {
+                if (unequip) {
+                    for (Player target : this.getCurMap().getPlayers())
+                        target.send("EW+" + player.getId() + "|");
+                }
+                continue;
             }
 
             if(availableSkills.isEmpty()) continue;

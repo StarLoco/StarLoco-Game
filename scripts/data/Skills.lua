@@ -42,19 +42,43 @@ local function checkRequirements(p, requirements)
         return false
     end
 
-    local tool = p:gearAt(WeaponSlot)
-    if requirements.toolIDs and not table.contains(requirements.toolIDs, tool:id()) then
-        print("WRONG TOOL FOR JOB")
-        -- Wrong tool
-        -- TODO: Chat message ?
-        return false
-    end
+    local tool = nil
+    if requirements.toolIDs or requirements.toolID or requirements.toolType then
+        if requirements.jobID then
+            tool = p:jobTool(requirements.jobID)
+        end
 
-    if requirements.toolType and tool:type() ~= requirements.toolType then
-        print("WRONG TOOL TYPE FOR JOB")
-        -- Wrong tool
-        -- TODO: Chat message ?
-        return false
+        if not tool then
+            tool = p:gearAt(WeaponSlot)
+        end
+
+        if not tool then
+            print("NO TOOL FOR JOB")
+            return false
+        end
+
+        local toolIDs = requirements.toolIDs
+        if requirements.toolID then
+            toolIDs = {requirements.toolID}
+        elseif requirements.toolId then
+            toolIDs = {requirements.toolId}
+        end
+
+        if toolIDs then
+            if type(toolIDs) ~= "table" then
+                toolIDs = {toolIDs}
+            end
+
+            if not table.contains(toolIDs, tool:id()) then
+                print("WRONG TOOL FOR JOB")
+                return false
+            end
+        end
+
+        if requirements.toolType and tool:type() ~= requirements.toolType then
+            print("WRONG TOOL TYPE FOR JOB")
+            return false
+        end
     end
 
     return true

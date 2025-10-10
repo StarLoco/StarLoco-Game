@@ -595,6 +595,17 @@ public class SPlayer extends DefaultUserdata<Player> {
     }
 
     @SuppressWarnings("unused")
+    private static SItem jobTool(Player p, ArgumentIterator args) {
+        int jobId = args.nextOptionalInt(-1);
+
+        Optional<GameObject> tool = jobId == -1
+                ? Optional.empty()
+                : p.findJobTool(jobId);
+
+        return tool.map(GameObject::scripted).orElse(null);
+    }
+
+    @SuppressWarnings("unused")
     public static Pair<Integer, Integer> pods(Player p) {
         return new Pair<>(p.getPodUsed(), p.getMaxPod());
     }

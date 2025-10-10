@@ -3543,19 +3543,16 @@ public class GameClient {
                 if (jobs == null || jobs.isEmpty())
                     return;
 
-                GameObject object = player.getObjetByPos(Constant.ITEM_POS_ARME);
-
-                if (object == null) {
-                    this.player.send("BN");
-                    return;
-                }
                 boolean ok = false;
+                boolean hasTool = false;
 
                 for (Job job : jobs) {
                     if (job.getSkills().isEmpty())
                         continue;
-                    if (!job.isValidTool(object.getTemplate().getId()))
+                    if (!player.ownsToolForJob(job))
                         continue;
+                    hasTool = true;
+                    ok = true;
 
                     for (GameCase cell : this.player.getCurMap().getCases()) {
 //                        if (cell.getObject() != null) {
@@ -3578,6 +3575,11 @@ public class GameClient {
 
                     if (ok)
                         break;
+                }
+
+                if (!hasTool) {
+                    this.player.send("BN");
+                    return;
                 }
 
                 if (!ok) {
@@ -3625,13 +3627,16 @@ public class GameClient {
                 List<Job> jobs = this.player.getJobs();
                 if (jobs == null || jobs.isEmpty()) return;
 
-                GameObject object = this.player.getObjetByPos(Constant.ITEM_POS_ARME);
-                if (object == null) return;
-
                 boolean ok = false;
+                boolean hasTool = false;
 
                 for (Job job : jobs) {
-                    if (job.getSkills().isEmpty() || !job.isValidTool(object.getTemplate().getId())) continue;
+                    if (job.getSkills().isEmpty())
+                        continue;
+                    if (!this.player.ownsToolForJob(job))
+                        continue;
+                    hasTool = true;
+                    ok = true;
 //                    for (GameCase cell : this.player.getCurMap().getCases()) {
 //                        if (cell.getObject() != null) {
 //                            if (cell.getObject().getTemplate() != null) {
@@ -3651,6 +3656,9 @@ public class GameClient {
 //                    }
                     if (ok) break;
                 }
+
+                if (!hasTool)
+                    return;
 
                 if (!ok) {
                     this.player.sendMessage(player.getLang().trans("game.gameclient.atelier.tofar"));
@@ -7020,7 +7028,7 @@ public class GameClient {
                         SocketManager.GAME_SEND_OBJET_MOVE_PACKET(this.player, exObj);
                     }
                     if (this.player.getObjetByPos(Constant.ITEM_POS_ARME) == null)
-                        SocketManager.GAME_SEND_OT_PACKET(this, -1);
+                        this.player.refreshJobToolAvailability();
 
                     //Si objet de panoplie
                     if (exObj.getTemplate().getPanoId() > 0)
@@ -7186,9 +7194,11 @@ public class GameClient {
                     this.player.toogleOnMount();
                 //Verif pour les thisils de m�tier
                 if (position == Constant.ITEM_POS_NO_EQUIPED && this.player.getObjetByPos(Constant.ITEM_POS_ARME) == null)
-                    SocketManager.GAME_SEND_OT_PACKET(this, -1);
+                    this.player.refreshJobToolAvailability();
                 if (position == Constant.ITEM_POS_ARME && this.player.getObjetByPos(Constant.ITEM_POS_ARME) != null)
-                    this.player.getMetiers().entrySet().stream().filter(e -> e.getValue().getTemplate().isValidTool(this.player.getObjetByPos(Constant.ITEM_POS_ARME).getTemplate().getId())).forEach(e -> SocketManager.GAME_SEND_OT_PACKET(this, e.getValue().getTemplate().getId()));
+                    this.player.refreshJobToolAvailability();
+
+                this.player.refreshJobToolAvailability();
 
 
                 //Si objet de panoplie
@@ -8160,8 +8170,11 @@ public class GameClient {
                 return false;
             if (SM.getTemplate().getId() != 36)
                 return false;
+            Optional<GameObject> tool = this.player.findJobTool(SM.getTemplate());
+            if (!tool.isPresent())
+                return false;
             int dis = PathFinding.getDistanceBetween(this.player.getCurMap(), Integer.parseInt(packet.split(";")[0]), this.player.getCurCell().getId());
-            int dist = JobConstant.getDistCanne(this.player.getObjetByPos(Constant.ITEM_POS_ARME).getTemplate().getId());
+            int dist = JobConstant.getDistCanne(tool.get().getTemplate().getId());
             if (dis <= dist)
                 return true;
         } catch (Exception e) {

@@ -197,6 +197,10 @@ function Player:pods() end
 ---@return Item
 function Player:gearAt(pos) end
 
+---@param jobId number
+---@return Item|nil
+function Player:jobTool(jobId) end
+
 ---@param template number
 ---@param quantity number defaults to 1
 ---@param position number defaults to NotEquipped
