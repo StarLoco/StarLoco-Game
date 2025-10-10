@@ -2987,38 +2987,66 @@ public class GameClient {
                     case 'O'://Objet
                         if (Main.tradeAsBlocked)
                             return;
-                        int guid = 0;
-                        int qua = 0;
-                        try {
-                            guid = Integer.parseInt(packet.substring(4).split("\\|")[0]);
-                            qua = Integer.parseInt(packet.substring(4).split("\\|")[1]);
-                        } catch (Exception e) {
-                            World.world.logger.error("Error Echange Banque '" + packet + "' => " + e.getMessage());
-                            e.printStackTrace();
-                            return;
-                        }
 
-                        if (guid == 0 || qua <= 0)
-                            return;
+                        String operations = packet.substring(3);
+                        int cursor = 0;
 
-                        switch (packet.charAt(3)) {
-                            case '+'://Ajouter a la banque
-                                this.player.addInBank(guid, qua, false);
+                        while (cursor < operations.length()) {
+                            char sign = operations.charAt(cursor);
+
+                            if (sign != '+' && sign != '-')
                                 break;
 
-                            case '-'://Retirer de la banque
-                                GameObject object = World.world.getGameObject(guid);
-                                if(object != null) {
-                                    if (object.getTxtStat().containsKey(Constant.STATS_OWNER_1)) {
-                                        Player player = World.world.getPlayerByName(object.getTxtStat().get(Constant.STATS_OWNER_1));
-                                        if (player != null) {
-                                            if (!player.getName().equals(this.player.getName()))
-                                                return;
-                                        }
-                                    }
-                                    this.player.removeFromBank(guid, qua);
+                            cursor++;
+
+                            int next = cursor;
+                            while (next < operations.length()) {
+                                char c = operations.charAt(next);
+                                if (c == '+' || c == '-') {
+                                    break;
                                 }
-                                break;
+                                next++;
+                            }
+
+                            String operation = operations.substring(cursor, next);
+                            cursor = next;
+
+                            if (operation.isEmpty())
+                                continue;
+
+                            String[] infos = operation.split("\\|");
+
+                            int guid;
+                            int qua;
+                            try {
+                                guid = Integer.parseInt(infos[0]);
+                                qua = infos.length > 1 ? Integer.parseInt(infos[1]) : 0;
+                            } catch (Exception e) {
+                                World.world.logger.error("Error Echange Banque '" + packet + "' => " + e.getMessage());
+                                e.printStackTrace();
+                                return;
+                            }
+
+                            if (guid == 0 || qua <= 0)
+                                continue;
+
+                            if (sign == '+') {
+                                this.player.addInBank(guid, qua, false);
+                                continue;
+                            }
+
+                            GameObject object = World.world.getGameObject(guid);
+                            if (object == null)
+                                continue;
+
+                            if (object.getTxtStat().containsKey(Constant.STATS_OWNER_1)) {
+                                Player player = World.world.getPlayerByName(object.getTxtStat().get(Constant.STATS_OWNER_1));
+                                if (player != null && !player.getName().equals(this.player.getName())) {
+                                    continue;
+                                }
+                            }
+
+                            this.player.removeFromBank(guid, qua);
                         }
                         break;
                 }
