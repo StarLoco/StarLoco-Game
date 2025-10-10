@@ -12,6 +12,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 public class MonsterGroup {
+    private static final short INITIAL_STAR_BONUS = 80; // Four stars worth of bonus
     private final int id;
     private int cellId;
     private int orientation = 2;
@@ -67,7 +68,7 @@ public class MonsterGroup {
             return;
         this.orientation = map.getId() == 11095 ? 3 : Formulas.getRandomValue(0, 3) * 2 + 1;
         this.isFix = false;
-        this.starBonus = 0;
+        this.starBonus = INITIAL_STAR_BONUS;
     }
 
     public MonsterGroup(int id, int cellId, String groupData, String objects, short stars) {
@@ -159,7 +160,7 @@ public class MonsterGroup {
             }
         }
         this.orientation = map != null && map.getId() == 11095 ? 3 : (Formulas.getRandomValue(0, 3) * 2) + 1;
-        this.starBonus = (short) (star ? 0 : -1);
+        this.starBonus = (short) (star ? INITIAL_STAR_BONUS : -1);
     }
     public MonsterGroup(int id, GameMap map, MobGroupDef def) {
         this.id = id;
@@ -184,7 +185,7 @@ public class MonsterGroup {
         }
 
         this.orientation = map != null && map.getId() == 11095 ? 3 : (Formulas.getRandomValue(0, 3) * 2) + 1;
-        this.starBonus = (short) (star ? 0 : -1);
+        this.starBonus = (short) (star ? INITIAL_STAR_BONUS : -1);
     }
 
     public static List<Pair<Integer, List<Integer>>> parseMobGroupLevels(String groupData) {
