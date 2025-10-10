@@ -1102,6 +1102,36 @@ public class ObjectAction {
                 SocketManager.GAME_SEND_eD_PACKET_TO_MAP(player.getCurMap(), player.getId(), 1);
                 return true;
 
+            case 1515://Oeuf de Bwak de feu
+            case 1516://Oeuf de Bwak de terre
+            case 1517://Oeuf de Bwak d'air
+            case 1518://Oeuf de Bwak d'eau
+                if (player.getFight() != null)
+                    return false;
+
+                if (player.getCurMap() == null || player.getCurMap().haveMobFix())
+                    return false;
+
+                int monsterId;
+                switch (id) {
+                    case 1516:
+                        monsterId = 266; // Bwak de Terre
+                        break;
+                    case 1517:
+                        monsterId = 267; // Bwak d'Air
+                        break;
+                    case 1518:
+                        monsterId = 268; // Bwak d'Eau
+                        break;
+                    default:
+                        monsterId = 265; // Bwak de Feu
+                        break;
+                }
+
+                player.getCurMap().spawnNewGroup(true, player.getCurCell().getId(), monsterId + ",1,1000", "MiS="
+                        + player.getId());
+                return true;
+
             case 10839://Monstre Pain
                 if (player.getFight() != null || player.getCurMap().haveMobFix()) return false;
                 player.getCurMap().spawnNewGroup(true, player.getCurCell().getId(), "2787,1,1000", "MiS="
