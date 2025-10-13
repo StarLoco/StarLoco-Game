@@ -3,6 +3,7 @@ package org.starloco.locos.entity.exchange;
 import org.starloco.locos.client.Player;
 import org.starloco.locos.common.SocketManager;
 import org.starloco.locos.database.DatabaseManager;
+import org.starloco.locos.database.data.login.ObjectData;
 import org.starloco.locos.database.data.login.PlayerData;
 import org.starloco.locos.entity.npc.NpcTemplate;
 import org.starloco.locos.entity.pet.PetEntry;
@@ -179,48 +180,11 @@ public class PlayerExchange extends Exchange {
         //Gestion des Kamas
         this.player1.addKamas((-kamas1 + kamas2));
         this.player2.addKamas((-kamas2 + kamas1));
-        for (Couple<Integer, Integer> couple : items1) // Les items du player vers le player2
-        {
-            if (couple.second == 0)
-                continue;
-            if (World.world.getGameObject(couple.first) == null)
-                continue;
-            if (World.world.getGameObject(couple.first).getPosition() != Constant.ITEM_POS_NO_EQUIPED)
-                continue;
-            if (!this.player1.hasItemGuid(couple.first))//Si le player n'a pas l'item (Ne devrait pas arriver : wpepro)
-            {
-                couple.second = 0;//On met la quantit� a 0 pour �viter les problemes
-                continue;
-            }
-            GameObject obj = World.world.getGameObject(couple.first);
-            if ((obj.getQuantity() - couple.second) < 1)//S'il ne reste plus d'item apres l'�change
-            {
-                this.player1.removeItem(couple.first);
-                couple.second = obj.getQuantity();
-                SocketManager.GAME_SEND_REMOVE_ITEM_PACKET(this.player1, couple.first);
-                if (!this.player2.addItem(obj, true, false))//Si le joueur avait un item similaire
-                    World.world.removeGameObject(couple.first);//On supprime l'item inutile
-            } else {
-                obj.setQuantity(obj.getQuantity() - couple.second);
-                SocketManager.GAME_SEND_OBJECT_QUANTITY_PACKET(this.player1, obj);
-                GameObject newObj = obj.getClone(couple.second, true);
-                if (this.player2.addItem(newObj, true, false))//Si le joueur n'avait pas d'item similaire
-                    World.world.addGameObject(newObj);//On ajoute l'item au World
-            }
+        for (Couple<Integer, Integer> couple : items1) { // Les items du player vers le player2
+            transferItem(this.player1, this.player2, couple);
         }
         for (Couple<Integer, Integer> couple : items2) {
-            if (couple.second == 0)
-                continue;
-            if (World.world.getGameObject(couple.first) == null)
-                continue;
-            if (World.world.getGameObject(couple.first).getPosition() != Constant.ITEM_POS_NO_EQUIPED)
-                continue;
-            if (!this.player2.hasItemGuid(couple.first))//Si le player n'a pas l'item (Ne devrait pas arriver)
-            {
-                couple.second = 0;//On met la quantit� a 0 pour �viter les problemes
-                continue;
-            }
-            this.giveObject(couple, World.world.getGameObject(couple.first));
+            transferItem(this.player2, this.player1, couple);
         }
         //Fin
         this.player1.setExchangeAction(null);
@@ -236,17 +200,67 @@ public class PlayerExchange extends Exchange {
     }
 
     protected void giveObject(Couple<Integer, Integer> couple, GameObject object) {
-        if(object == null) return;
-        if ((object.getQuantity() - couple.second) < 1) {
-            this.player2.removeItem(couple.first);
-            couple.second = object.getQuantity();
-            SocketManager.GAME_SEND_REMOVE_ITEM_PACKET(this.player2, couple.first);
-            if (!this.player1.addItem(object, true, false)) World.world.removeGameObject(couple.first);
+        transferItem(this.player2, this.player1, couple);
+    }
+
+    private void transferItem(Player from, Player to, Couple<Integer, Integer> couple) {
+        GameObject object = from.getItems().get(couple.first);
+        transferItem(from, to, couple, object);
+    }
+
+    private void transferItem(Player from, Player to, Couple<Integer, Integer> couple, GameObject object) {
+        if (couple.second == 0 || object == null) {
+            if (object == null) {
+                couple.second = 0;
+            }
+            return;
+        }
+
+        if (object.getPosition() != Constant.ITEM_POS_NO_EQUIPED) {
+            return;
+        }
+
+        int available = object.getQuantity();
+        if (available <= 0) {
+            couple.second = 0;
+            return;
+        }
+
+        int requested = couple.second;
+        if (requested > available) {
+            requested = available;
+        }
+
+        if (requested <= 0) {
+            couple.second = 0;
+            return;
+        }
+
+        if (requested == available) {
+            from.removeItem(couple.first);
+            couple.second = available;
+            SocketManager.GAME_SEND_REMOVE_ITEM_PACKET(from, couple.first);
+            if (!to.addItem(object, true, false)) {
+                World.world.removeGameObject(couple.first);
+            }
+            return;
+        }
+
+        GameObject newObj = object.getClone(requested, true);
+        if (newObj == null) {
+            // Failed to create the cloned object, keep the original quantity and abort the transfer.
+            SocketManager.GAME_SEND_OBJECT_QUANTITY_PACKET(from, object);
+            return;
+        }
+
+        object.setQuantity(available - requested);
+        couple.second = requested;
+        SocketManager.GAME_SEND_OBJECT_QUANTITY_PACKET(from, object);
+
+        if (to.addItem(newObj, true, false)) {
+            World.world.addGameObject(newObj);
         } else {
-            object.setQuantity(object.getQuantity() - couple.second);
-            SocketManager.GAME_SEND_OBJECT_QUANTITY_PACKET(this.player2, object);
-            GameObject newObj = object.getClone(couple.second, true);
-            if (this.player1.addItem(newObj, true, false)) World.world.addGameObject(newObj);
+            ((ObjectData) DatabaseManager.get(ObjectData.class)).delete(newObj);
         }
     }
 
