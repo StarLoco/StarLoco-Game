@@ -169,6 +169,12 @@ public class JobAction {
         this.jobCraft = null;
     }
 
+    private void cancelActiveCraft(boolean isRepeat) {
+        if (!isRepeat) {
+            this.jobCraft = null;
+        }
+    }
+
     public boolean craftPublicMode(Player crafter, Player receiver, Map<Player, ArrayList<Couple<Integer, Integer>>> list) {
         if (!this.isCraft) return false;
 
@@ -311,10 +317,13 @@ public class JobAction {
         }
 
         Map<Integer, Integer> items = new HashMap<>();
-        //on retire les items mis en ingr�dients
+        Map<Integer, GameObject> ingredientObjects = new HashMap<>();
+        Map<Integer, Integer> ingredientQuantities = new HashMap<>();
+        //on contrôle les items mis en ingrédients sans modifier l'inventaire
         for (Entry<Integer, Integer> e : this.ingredients.entrySet()) {
             if (!this.player.hasItemGuid(e.getKey())) {
                 SocketManager.GAME_SEND_Ec_PACKET(this.player, "EI");
+                cancelActiveCraft(isRepeat);
                 return;
             }
 
@@ -322,24 +331,23 @@ public class JobAction {
 
             if (obj == null) {
                 SocketManager.GAME_SEND_Ec_PACKET(this.player, "EI");
+                cancelActiveCraft(isRepeat);
                 return;
             }
             if (obj.getQuantity() < e.getValue()) {
                 SocketManager.GAME_SEND_Ec_PACKET(this.player, "EI");
+                cancelActiveCraft(isRepeat);
                 return;
             }
 
             int newQua = obj.getQuantity() - e.getValue();
-            if (newQua < 0) return;
-
-            if (newQua == 0) {
-                this.player.removeItem(e.getKey());
-                World.world.removeGameObject(e.getKey());
-                SocketManager.GAME_SEND_REMOVE_ITEM_PACKET(this.player, e.getKey());
-            } else {
-                obj.setQuantity(newQua);
-                SocketManager.GAME_SEND_OBJECT_QUANTITY_PACKET(this.player, obj);
+            if (newQua < 0) {
+                cancelActiveCraft(isRepeat);
+                return;
             }
+
+            ingredientObjects.put(e.getKey(), obj);
+            ingredientQuantities.put(e.getKey(), newQua);
 
             int templateId = obj.getTemplate().getId();
             items.merge(templateId, e.getValue(), Integer::sum);
@@ -352,8 +360,6 @@ public class JobAction {
             items.remove(7508);
         }
 
-        SocketManager.GAME_SEND_Ow_PACKET(this.player);
-
         boolean isUnjobSkill = jobStat == null;
 
         if (!isUnjobSkill) {
@@ -363,8 +369,8 @@ public class JobAction {
             if (jobTemplate != null) {
                 craftableTemplates = jobTemplate.getListBySkill(this.id);
             }
-            if (craftableTemplates == null && jobTemplate != null) {
-                Job fallback = World.world.getMetier(jobTemplate.getId());
+            if (craftableTemplates == null) {
+                Job fallback = World.world.getMetier(jobStat.getId());
                 if (fallback != null) {
                     resolvedJob = fallback;
                     craftableTemplates = fallback.getListBySkill(this.id);
@@ -389,8 +395,32 @@ public class JobAction {
                 SocketManager.GAME_SEND_Ec_PACKET(this.player, "EI");
                 SocketManager.GAME_SEND_IO_PACKET_TO_MAP(this.player.getCurMap(), this.player.getId(), "-");
                 this.ingredients.clear();
+                cancelActiveCraft(isRepeat);
                 return;
             }
+
+            for (Entry<Integer, Integer> entry : this.ingredients.entrySet()) {
+                GameObject obj = ingredientObjects.get(entry.getKey());
+                if (obj == null) {
+                    continue;
+                }
+
+                Integer newQua = ingredientQuantities.get(entry.getKey());
+                if (newQua == null) {
+                    continue;
+                }
+
+                if (newQua <= 0) {
+                    this.player.removeItem(entry.getKey());
+                    World.world.removeGameObject(entry.getKey());
+                    SocketManager.GAME_SEND_REMOVE_ITEM_PACKET(this.player, entry.getKey());
+                } else {
+                    obj.setQuantity(newQua);
+                    SocketManager.GAME_SEND_OBJECT_QUANTITY_PACKET(this.player, obj);
+                }
+            }
+
+            SocketManager.GAME_SEND_Ow_PACKET(this.player);
 
             int chan = JobConstant.getChanceByNbrCaseByLvl(jobStat.get_lvl(), this.ingredients.size());
             boolean success = chan >= Formulas.getRandomValue(0, 100);
@@ -449,8 +479,32 @@ public class JobAction {
                 SocketManager.GAME_SEND_Ec_PACKET(this.player, "EI");
                 SocketManager.GAME_SEND_IO_PACKET_TO_MAP(this.player.getCurMap(), this.player.getId(), "-");
                 this.ingredients.clear();
+                cancelActiveCraft(isRepeat);
                 return;
             }
+
+            for (Entry<Integer, Integer> entry : this.ingredients.entrySet()) {
+                GameObject obj = ingredientObjects.get(entry.getKey());
+                if (obj == null) {
+                    continue;
+                }
+
+                Integer newQua = ingredientQuantities.get(entry.getKey());
+                if (newQua == null) {
+                    continue;
+                }
+
+                if (newQua <= 0) {
+                    this.player.removeItem(entry.getKey());
+                    World.world.removeGameObject(entry.getKey());
+                    SocketManager.GAME_SEND_REMOVE_ITEM_PACKET(this.player, entry.getKey());
+                } else {
+                    obj.setQuantity(newQua);
+                    SocketManager.GAME_SEND_OBJECT_QUANTITY_PACKET(this.player, obj);
+                }
+            }
+
+            SocketManager.GAME_SEND_Ow_PACKET(this.player);
 
             GameObject newObj = World.world.getObjTemplate(templateId).createNewItemWithoutDuplication(this.player.getItems().values(), 1, false);
 
