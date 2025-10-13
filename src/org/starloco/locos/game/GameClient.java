@@ -1125,16 +1125,38 @@ public class GameClient {
     }
 
     private void authorisedCommand(String packet) {
-        if (this.adminUser == null) this.adminUser = new CommandAdmin(this.player);
-        if (this.player.getGroup() == null || this.getPlayer() == null) {
-            this.getAccount().getGameClient().kick();
+        String commandPayload = packet.length() > 2 ? packet.substring(2).trim() : "";
+
+        if (this.player == null || this.getAccount() == null) {
             return;
         }
 
-        if (Logging.USE_LOG)
-            Logging.getInstance().write("CommandAdmin", this.getAccount().getCurrentIp() + " : " + this.getAccount().getName() + " > " + this.getPlayer().getName() + " > " + packet.substring(2));
+        if (commandPayload.isEmpty()) {
+            // The official client probes the moderation console with "BA" packets that only
+            // contain whitespace when opening the friends/community UI. They are not real
+            // commands and should simply be ignored.
+            return;
+        }
 
-        this.adminUser.apply(packet);
+        if (this.player.getGroup() == null) {
+            // Non-staff clients still send BA requests such as "BA*" when the "community"
+            // panel loads. Instead of dropping their connection, acknowledge the request with
+            // the generic error packet so the UI knows moderation commands are unavailable.
+            SocketManager.GAME_SEND_BN(this);
+            if (Logging.USE_LOG) {
+                Logging.getInstance().write("CommandAdmin", this.getAccount().getCurrentIp() + " : " + this.getAccount().getName() + " > " + this.getPlayer().getName() + " > REFUSED(\"" + commandPayload + "\")");
+            }
+            return;
+        }
+
+        if (this.adminUser == null || this.adminUser.getPlayer() != this.player) {
+            this.adminUser = new CommandAdmin(this.player);
+        }
+
+        if (Logging.USE_LOG)
+            Logging.getInstance().write("CommandAdmin", this.getAccount().getCurrentIp() + " : " + this.getAccount().getName() + " > " + this.getPlayer().getName() + " > " + commandPayload);
+
+        this.adminUser.apply("BA" + commandPayload);
     }
 
     private void getDate() {
