@@ -222,6 +222,10 @@ public class World implements Scripted<SWorld> {
         return Optional.ofNullable(mapsData.get(id));
     }
 
+    public Collection<ScriptMapData> getAllMapData() {
+        return Collections.unmodifiableCollection(mapsData.values());
+    }
+
     public GameMap getMap(int id) {
         // Atomically get or load map
         return maps.computeIfAbsent(id, mapID -> {

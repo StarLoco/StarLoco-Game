@@ -3,6 +3,8 @@ package org.starloco.locos.command;
 import org.starloco.locos.auction.AuctionManager;
 import org.starloco.locos.area.SubArea;
 import org.starloco.locos.area.map.GameMap;
+import org.starloco.locos.area.map.MapPathfinder;
+import org.starloco.locos.area.map.ScriptMapData;
 import org.starloco.locos.bot.BotManager;
 import org.starloco.locos.bot.BotManager.FollowerSummonResult;
 import org.starloco.locos.bot.BotManager.FollowerSummonStatus;
@@ -32,6 +34,7 @@ import java.util.Date;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Comparator;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 public class CommandPlayer {
@@ -77,6 +80,8 @@ public class CommandPlayer {
                 return commandWindow(player);
             } else if (command(msg, "followmap")) {
                 return commandFollowMap(player);
+            } else if (command(msg, "moveto")) {
+                return commandMoveTo(player, msg);
             } else if (command(msg, "pass")) {
                 return commandPass(player, msg);
             } else  if (command(msg, "interval")) {
@@ -1016,6 +1021,81 @@ public class CommandPlayer {
         final boolean enabled = party.toggleFollowSameMap();
         final String key = enabled ? "command.commandplayer.followmap.on" : "command.commandplayer.followmap.off";
         player.sendMessage(player.getLang().trans(key));
+        return true;
+    }
+
+    private static boolean commandMoveTo(Player player, String msg) {
+        if (player.getCurMap() == null) {
+            player.sendMessage("Unable to determine your current map.");
+            return true;
+        }
+
+        if (player.isInPrison() || player.cantTP() || player.getFight() != null || player.isDead() != 0
+                || player.isGhost() || player.getExchangeAction() != null) {
+            player.sendMessage("You cannot travel right now.");
+            return true;
+        }
+
+        String[] parts = msg.split(" ");
+        if (parts.length < 2) {
+            player.sendMessage("Usage: .moveto <mapId>");
+            return true;
+        }
+
+        int targetMapId;
+        try {
+            targetMapId = Integer.parseInt(parts[1]);
+        } catch (NumberFormatException e) {
+            player.sendMessage("Invalid map id: " + parts[1]);
+            return true;
+        }
+
+        Optional<ScriptMapData> destinationData = World.world.getMapData(targetMapId);
+        if (!destinationData.isPresent()) {
+            player.sendMessage("Unknown map id: " + targetMapId);
+            return true;
+        }
+
+        Optional<MapPathfinder.MapPath> pathOptional = MapPathfinder.findPath(player, targetMapId);
+        if (!pathOptional.isPresent()) {
+            player.sendMessage("Unable to find a valid path to map " + targetMapId + ".");
+            return true;
+        }
+
+        MapPathfinder.MapPath path = pathOptional.get();
+        if (path.isEmpty()) {
+            player.sendMessage("You are already on map " + targetMapId + ".");
+            return true;
+        }
+
+        long totalZaapCost = path.estimateZaapCost(player);
+        if (totalZaapCost > player.getKamas()) {
+            player.sendMessage("You need " + totalZaapCost + " kamas to use the required Zaaps.");
+            return true;
+        }
+
+        int stepCount = path.getSteps().size();
+        int zaapCount = path.getZaapStepCount();
+        StringBuilder summary = new StringBuilder();
+        summary.append("Travelling to map ").append(targetMapId).append(" in ").append(stepCount)
+                .append(stepCount == 1 ? " step" : " steps");
+        if (zaapCount > 0) {
+            summary.append(" (").append(zaapCount).append(zaapCount == 1 ? " Zaap" : " Zaaps").append(")");
+        }
+        if (totalZaapCost > 0) {
+            summary.append(" costing ").append(totalZaapCost).append(" kamas");
+        }
+        summary.append(".");
+
+        player.sendMessage(summary.toString());
+
+        if (!MapPathfinder.executePath(player, path)) {
+            player.sendMessage("Movement to map " + targetMapId + " was interrupted.");
+            return true;
+        }
+
+        ScriptMapData destInfo = destinationData.get();
+        player.sendMessage("Arrived on map " + targetMapId + " (" + destInfo.x + ", " + destInfo.y + ").");
         return true;
     }
 

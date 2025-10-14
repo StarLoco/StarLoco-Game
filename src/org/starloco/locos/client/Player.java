@@ -4660,6 +4660,17 @@ public class Player implements Scripted<SPlayer>, Actor {
         return str.toString();
     }
 
+    public Set<Integer> getKnownZaapMaps() {
+        if (Config.allZaap) {
+            return new HashSet<>(Constant.ZAAPS.keySet());
+        }
+        return new HashSet<>(_zaaps);
+    }
+
+    public boolean knowsZaap(int mapId) {
+        return Config.allZaap || _zaaps.contains(mapId);
+    }
+
     public String parsePrism() {
         Prism prism = curMap.getSubArea().getPrism();
         if (prism == null) return "-3";

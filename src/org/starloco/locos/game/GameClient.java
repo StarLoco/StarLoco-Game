@@ -5336,6 +5336,45 @@ public class GameClient {
         }
     }
 
+    public synchronized boolean performServerDrivenWalk(String path) {
+        if (this.player == null || path == null || path.length() < 3) {
+            return false;
+        }
+        if (this.player.getCurMap() == null || this.player.getCurCell() == null) {
+            return false;
+        }
+
+        boolean previousWalkFast = this.player.walkFast;
+        GameAction action = null;
+        try {
+            this.player.walkFast = false;
+
+            int nextGameActionID = 0;
+            if (!actions.isEmpty()) {
+                Object[] keys = actions.keySet().toArray();
+                nextGameActionID = ((Integer) keys[keys.length - 1]) + 1;
+            }
+
+            action = new GameAction(nextGameActionID, 1, "GA001" + path);
+            action.args = path;
+
+            SocketManager.GAME_SEND_GA_PACKET_TO_MAP(this.player.getCurMap(), String.valueOf(action.id), 1, this.player.getId(), path);
+            this.addAction(action);
+            this.player.setSitted(false);
+            this.player.setAway(true);
+
+            handleServerActionAck("GKK" + action.id);
+            return true;
+        } catch (Exception e) {
+            if (action != null) {
+                removeAction(action);
+            }
+            return false;
+        } finally {
+            this.player.walkFast = previousWalkFast;
+        }
+    }
+
     public void handleServerActionAck(String packet) {
         actionAck(packet);
     }
