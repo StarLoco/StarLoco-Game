@@ -3,6 +3,11 @@ package org.starloco.locos.command;
 import org.starloco.locos.auction.AuctionManager;
 import org.starloco.locos.area.SubArea;
 import org.starloco.locos.area.map.GameMap;
+import org.starloco.locos.bot.BotManager;
+import org.starloco.locos.bot.BotManager.FollowerSummonResult;
+import org.starloco.locos.bot.BotManager.FollowerSummonStatus;
+import org.starloco.locos.bot.SummonedFollowerEntry;
+import org.starloco.locos.client.Account;
 import org.starloco.locos.client.Player;
 import org.starloco.locos.client.other.Party;
 import org.starloco.locos.common.SocketManager;
@@ -11,6 +16,8 @@ import org.starloco.locos.game.action.ExchangeAction;
 import org.starloco.locos.game.world.World;
 import org.starloco.locos.game.world.ZoneXpBonusManager;
 import org.starloco.locos.database.DatabaseManager;
+import org.starloco.locos.database.data.game.FollowerData;
+import org.starloco.locos.database.data.login.AccountData;
 import org.starloco.locos.database.data.login.PlayerData;
 import org.starloco.locos.kernel.Config;
 import org.starloco.locos.kernel.Constant;
@@ -30,6 +37,7 @@ import java.util.concurrent.TimeUnit;
 public class CommandPlayer {
 
     private static final int MAX_PARTY_MEMBERS = 8;
+    private static final int MAX_STORED_FOLLOWERS = 7;
     private static final short ASTRUB_MAP_ID = 7411;
     private static final int ASTRUB_CELL_ID = 311;
     private static final long ASTRUB_COMMAND_COOLDOWN_MS = TimeUnit.HOURS.toMillis(1);
@@ -55,6 +63,16 @@ public class CommandPlayer {
                 return commandZoneBonus(player);
             }else if (command(msg, "master") || command(msg, "maitre") || command(msg, "maître") || command(msg, "maestro")) {
                 return commandMaster(player, msg);
+            } else if (command(msg, "followers")) {
+                return commandFollowers(player);
+            } else if (command(msg, "followeradd")) {
+                return commandFollowerAdd(player, msg);
+            } else if (command(msg, "followerdel")) {
+                return commandFollowerDel(player, msg);
+            } else if (command(msg, "followerlist")) {
+                return commandFollowerList(player);
+            } else if (command(msg, "follower")) {
+                return commandFollower(player, msg);
             } else if (command(msg, "window")) {
                 return commandWindow(player);
             } else if (command(msg, "followmap")) {
@@ -451,6 +469,317 @@ public class CommandPlayer {
         }
     }
 
+    private static boolean commandFollowers(Player player) {
+        if (player.getCurMap() == null || player.getCurCell() == null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.follower.invalidstate"));
+            return true;
+        }
+
+        if (player.getFight() != null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.follower.busy"));
+            return true;
+        }
+
+        FollowerData data = getFollowerData();
+        if (data == null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followers.storageerror"));
+            return true;
+        }
+
+        List<SummonedFollowerEntry> storedFollowers = data.loadByMasterId(player.getId());
+        if (storedFollowers.isEmpty()) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followers.none"));
+            return true;
+        }
+
+        int successCount = 0;
+        for (SummonedFollowerEntry entry : storedFollowers) {
+            if (getPartySize(player) >= MAX_PARTY_MEMBERS) {
+                player.sendMessage(player.getLang().trans("command.commandplayer.followers.partyfull"));
+                break;
+            }
+
+            if (summonFollowerForPlayer(player, entry.accountName(), entry.characterName(), true)) {
+                successCount++;
+            }
+        }
+
+        player.sendMessage(player.getLang().trans("command.commandplayer.followers.summon.summary",
+                successCount, storedFollowers.size()));
+        return true;
+    }
+
+    private static boolean commandFollowerAdd(Player player, String msg) {
+        String[] parts = msg.split(" ", 4);
+        if (parts.length < 4) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followeradd.usage"));
+            return true;
+        }
+
+        String rawAccountName = parts[1].trim();
+        String password = parts[2].trim();
+        String rawCharacterName = parts[3].trim();
+
+        if (rawAccountName.isEmpty() || password.isEmpty() || rawCharacterName.isEmpty()) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followeradd.usage"));
+            return true;
+        }
+
+        FollowerData data = getFollowerData();
+        if (data == null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followers.storageerror"));
+            return true;
+        }
+
+        List<SummonedFollowerEntry> existing = data.loadByMasterId(player.getId());
+        if (existing.size() >= MAX_STORED_FOLLOWERS) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followeradd.limit", MAX_STORED_FOLLOWERS));
+            return true;
+        }
+
+        Account account = findAccountByName(rawAccountName);
+        if (account == null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.follower.account", rawAccountName));
+            return true;
+        }
+
+        DatabaseManager.get(PlayerData.class).loadByAccountId(account.getId());
+        Player follower = account.getPlayers().values().stream()
+                .filter(p -> p.getName().equalsIgnoreCase(rawCharacterName))
+                .findFirst()
+                .orElse(null);
+
+        if (follower == null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followeradd.invalid"));
+            return true;
+        }
+
+        String normalizedAccount = account.getName();
+        boolean alreadyStored = existing.stream()
+                .anyMatch(entry -> entry.accountName().equalsIgnoreCase(normalizedAccount));
+        if (alreadyStored) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followeradd.exists", normalizedAccount));
+            return true;
+        }
+
+        SummonedFollowerEntry entry = new SummonedFollowerEntry(0, player.getId(),
+                normalizedAccount, password, follower.getName());
+        if (data.insert(entry)) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followeradd.success",
+                    follower.getName(), normalizedAccount));
+        } else {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followers.storageerror"));
+        }
+        return true;
+    }
+
+    private static boolean commandFollowerDel(Player player, String msg) {
+        String[] parts = msg.split(" ", 2);
+        if (parts.length < 2) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followerdel.usage"));
+            return true;
+        }
+
+        String normalizedAccount = parts[1].trim().toLowerCase();
+        if (normalizedAccount.isEmpty()) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followerdel.usage"));
+            return true;
+        }
+
+        FollowerData data = getFollowerData();
+        if (data == null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followers.storageerror"));
+            return true;
+        }
+
+        SummonedFollowerEntry entry = data.loadByMasterAndAccount(player.getId(), normalizedAccount);
+        if (entry == null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followerdel.missing", normalizedAccount));
+            return true;
+        }
+
+        if (data.deleteById(entry.id())) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followerdel.success", entry.accountName()));
+        } else {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followers.storageerror"));
+        }
+        return true;
+    }
+
+    private static boolean commandFollowerList(Player player) {
+        FollowerData data = getFollowerData();
+        if (data == null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followers.storageerror"));
+            return true;
+        }
+
+        List<SummonedFollowerEntry> entries = data.loadByMasterId(player.getId());
+        if (entries.isEmpty()) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followerlist.empty", MAX_STORED_FOLLOWERS));
+            return true;
+        }
+
+        StringBuilder builder = new StringBuilder(player.getLang().trans(
+                "command.commandplayer.followerlist.header", entries.size(), MAX_STORED_FOLLOWERS));
+        for (SummonedFollowerEntry entry : entries) {
+            builder.append("\n").append(player.getLang().trans(
+                    "command.commandplayer.followerlist.entry", entry.characterName(), entry.accountName()));
+        }
+        player.sendMessage(builder.toString());
+        return true;
+    }
+
+    private static boolean commandFollower(Player player, String msg) {
+        String[] parts = msg.split(" ");
+        if (parts.length < 3) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.follower.usage"));
+            return true;
+        }
+
+        if (player.getCurMap() == null || player.getCurCell() == null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.follower.invalidstate"));
+            return true;
+        }
+
+        if (player.getFight() != null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.follower.busy"));
+            return true;
+        }
+
+        summonFollowerForPlayer(player, parts[1], parts[2], true);
+        return true;
+    }
+
+    private static boolean summonFollowerForPlayer(Player player, String accountName, String characterName,
+                                                   boolean notifyOnSuccess) {
+        FollowerSummonResult result = BotManager.summonFollower(accountName, characterName, player);
+        if (result == null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.follower.character", characterName, accountName));
+            return false;
+        }
+
+        switch (result.getStatus()) {
+            case ACCOUNT_NOT_FOUND:
+                player.sendMessage(player.getLang().trans("command.commandplayer.follower.account", accountName));
+                return false;
+            case CHARACTER_NOT_FOUND:
+                player.sendMessage(player.getLang().trans("command.commandplayer.follower.character", characterName, accountName));
+                return false;
+            case CHARACTER_IN_FIGHT:
+                player.sendMessage(player.getLang().trans("command.commandplayer.follower.busy"));
+                return false;
+            case CHARACTER_ALREADY_ONLINE:
+                player.sendMessage(player.getLang().trans("command.commandplayer.follower.online"));
+                return false;
+            case INVALID_MASTER_STATE:
+                player.sendMessage(player.getLang().trans("command.commandplayer.follower.invalidstate"));
+                return false;
+            case SUCCESS:
+                break;
+        }
+
+        Player follower = result.getFollower();
+        if (follower == null) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.follower.character", characterName, accountName));
+            return false;
+        }
+
+        follower.assignBotMaster(player);
+        integrateFollowerIntoParty(player, follower);
+        if (notifyOnSuccess) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.follower.success", follower.getName()));
+        }
+        return true;
+    }
+
+    private static FollowerData getFollowerData() {
+        return DatabaseManager.get(FollowerData.class);
+    }
+
+    private static Account findAccountByName(String accountName) {
+        if (accountName == null || accountName.isEmpty()) {
+            return null;
+        }
+
+        String normalized = accountName.toLowerCase();
+
+        Account account = World.world.getAccountByName(normalized);
+        if (account != null) {
+            return account;
+        }
+        return DatabaseManager.get(AccountData.class).loadByName(normalized);
+    }
+
+    private static int getPartySize(Player player) {
+        if (player == null) {
+            return 0;
+        }
+
+        Party party = player.getParty();
+        if (party != null) {
+            return party.getPlayers().size();
+        }
+        return 1;
+    }
+
+    private static void integrateFollowerIntoParty(Player leader, Player follower) {
+        if (leader == null || follower == null) {
+            return;
+        }
+
+        Party party = leader.getParty();
+        if (follower.getParty() != null && follower.getParty() != party) {
+            follower.getParty().leave(follower);
+        }
+
+        if (party == null) {
+            party = new Party(leader, follower);
+            party.setChief(leader);
+            party.setMaster(leader);
+            leader.setParty(party);
+            follower.setParty(party);
+
+            if (leader.getGameClient() != null) {
+                SocketManager.GAME_SEND_GROUP_CREATE(leader.getGameClient(), party);
+                SocketManager.GAME_SEND_PL_PACKET(leader.getGameClient(), party);
+                SocketManager.GAME_SEND_ALL_PM_ADD_PACKET(leader.getGameClient(), party);
+                SocketManager.GAME_SEND_PR_PACKET(leader);
+            }
+
+            if (follower.getGameClient() != null) {
+                SocketManager.GAME_SEND_GROUP_CREATE(follower.getGameClient(), party);
+                SocketManager.GAME_SEND_PL_PACKET(follower.getGameClient(), party);
+                SocketManager.GAME_SEND_ALL_PM_ADD_PACKET(follower.getGameClient(), party);
+                SocketManager.GAME_SEND_PR_PACKET(follower);
+            }
+        } else {
+            if (follower.getGameClient() != null) {
+                SocketManager.GAME_SEND_GROUP_CREATE(follower.getGameClient(), party);
+                SocketManager.GAME_SEND_PL_PACKET(follower.getGameClient(), party);
+            }
+
+            SocketManager.GAME_SEND_PM_ADD_PACKET_TO_GROUP(party, follower);
+            party.addPlayer(follower);
+            follower.setParty(party);
+
+            if (follower.getGameClient() != null) {
+                SocketManager.GAME_SEND_ALL_PM_ADD_PACKET(follower.getGameClient(), party);
+                SocketManager.GAME_SEND_PR_PACKET(follower);
+            }
+        }
+
+        party.setChief(leader);
+        party.setMaster(leader);
+
+        for (Player member : party.getPlayers()) {
+            if (member.getGameClient() != null) {
+                SocketManager.GAME_SEND_PL_PACKET(member.getGameClient(), party);
+            }
+        }
+
+        party.moveAllPlayersToMaster(null, false);
+    }
+
     private static boolean commandWindow(Player player) {
         Logging.getInstance().write("CommandWindow", "Player '" + player.getName() + "' invoked .window command");
 
@@ -656,7 +985,7 @@ public class CommandPlayer {
         if (candidate.getAccount() == null || leader.getAccount() == null) {
             return false;
         }
-        if (!candidate.getAccount().getCurrentIp().equals(leader.getAccount().getCurrentIp())) {
+        if (!candidate.sharesConnectionWith(leader)) {
             return false;
         }
         return candidate.getGameClient() != null && leader.getGameClient() != null;

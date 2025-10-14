@@ -115,6 +115,11 @@ public class GameClient {
         return this.player;
     }
 
+    public void attachPlayer(Player player) {
+        this.player = player;
+        this.account = player != null ? player.getAccount() : null;
+    }
+
     public Account getAccount() {
         return account;
     }
@@ -5331,6 +5336,10 @@ public class GameClient {
         }
     }
 
+    public void handleServerActionAck(String packet) {
+        actionAck(packet);
+    }
+
     private void actionAck(String packet) {
         int id = -1;
         String[] infos = packet.substring(3).split("\\|");
@@ -5346,56 +5355,76 @@ public class GameClient {
 
         if (GA == null)
             return;
+
+        if (this.player == null) {
+            Account account = getAccount();
+            if (account != null) {
+                Player current = account.getCurrentPlayer();
+                if (current != null) {
+                    attachPlayer(current);
+                }
+            }
+        }
+
+        Player activePlayer = this.player;
+        if (activePlayer == null) {
+            if (GA.actionId == 1) {
+                walk = false;
+            }
+            actions.remove(GA.id);
+            return;
+        }
+
         boolean isOk = packet.charAt(2) == 'K';
         switch (GA.actionId) {
             case 1://Deplacement
                 if (isOk) {
-                    if (this.player.getFight() == null) {
-                        assert this.player.getCurCell() != null;
-                        final Party party = this.player.getParty();
+                    if (activePlayer.getFight() == null) {
+                        assert activePlayer.getCurCell() != null;
+                        final Party party = activePlayer.getParty();
 
-                        if(party != null && this.player.getFight() == null && party.getMaster() != null && party.getMaster().getName().equals(this.player.getName())) {
+                        if(party != null && activePlayer.getFight() == null && party.getMaster() != null && party.getMaster().getName().equals(activePlayer.getName())) {
                             TimerWaiter.addNext(() -> party.getPlayers().stream()
                                     .filter((follower1) -> party.isWithTheMaster(follower1, false, false))
                                     .forEach(follower -> follower.getGameClient().actionAck(packet)), 0, TimeUnit.MILLISECONDS);
                         }
 
-                        this.player.getCurCell().removePlayer(this.player);
+                        activePlayer.getCurCell().removePlayer(activePlayer);
                         SocketManager.GAME_SEND_BN(this);
                         String path = GA.args;
                         //On prend la case cibl?e
 
-                        GameCase nextCell = this.player.getCurMap().getCase(World.world.getCryptManager().cellCode_To_ID(path.substring(path.length() - 2)));
+                        GameCase nextCell = activePlayer.getCurMap().getCase(World.world.getCryptManager().cellCode_To_ID(path.substring(path.length() - 2)));
                         int targetCellID = World.world.getCryptManager().cellCode_To_ID(GA.packet.substring(GA.packet.length() - 2));
 
                         //On d?finie la case et on ajoute le personnage sur la case
-                        this.player.setCurCell(nextCell);
-                        this.player.set_orientation(CryptManager.getIntByHashedValue(path.charAt(path.length() - 3)));
-                        this.player.getCurCell().addPlayer(this.player);
-                        if (!this.player.isGhost())
-                            this.player.setAway(false);
-                        this.player.getCurMap().onPlayerArriveOnCell(this.player, this.player.getCurCell().getId());
+                        activePlayer.setCurCell(nextCell);
+                        activePlayer.set_orientation(CryptManager.getIntByHashedValue(path.charAt(path.length() - 3)));
+                        activePlayer.getCurCell().addPlayer(activePlayer);
+                        if (!activePlayer.isGhost())
+                            activePlayer.setAway(false);
+                        activePlayer.getCurMap().onPlayerArriveOnCell(activePlayer, activePlayer.getCurCell().getId());
                         synchronizeFollowersAfterMasterMove(GA);
 
 
                         if (GA.tp) {
                             GA.tp = false;
-                            this.player.teleport((short) 9864, 265);
+                            activePlayer.teleport((short) 9864, 265);
                             return;
                         }
 
                         // TODO: Maybe check that the player is still where we think he is
                         // Maybe the player is right next to an Object and want to use it
-                        boolean allowSkill0 = Optional.ofNullable(player.getCurMap().data.interactiveObjects.get(targetCellID))
+                        boolean allowSkill0 = Optional.ofNullable(activePlayer.getCurMap().data.interactiveObjects.get(targetCellID))
                                 .flatMap(World.world::getObjectBySprite)
                                 .map(io -> io.allowSkill(0))
                                 .orElse(false);
 
                         if(allowSkill0) {
-                            DataScriptVM.getInstance().handlers.onSkillUse(player, targetCellID, 0);
+                            DataScriptVM.getInstance().handlers.onSkillUse(activePlayer, targetCellID, 0);
                         }
                     } else {
-                        this.player.getFight().onGK(this.player);
+                        activePlayer.getFight().onGK(activePlayer);
                         return;
                     }
                 } else {
@@ -5411,14 +5440,14 @@ public class GameClient {
                         return;
 
                     String path = GA.args;
-                    this.player.getCurCell().removePlayer(this.player);
-                    this.player.setCurCell(this.player.getCurMap().getCase(newCellID));
-                    this.player.set_orientation(World.world.getCryptManager().getIntByHashedValue(path.charAt(path.length() - 3)));
-                    this.player.getCurCell().addPlayer(this.player);
+                    activePlayer.getCurCell().removePlayer(activePlayer);
+                    activePlayer.setCurCell(activePlayer.getCurMap().getCase(newCellID));
+                    activePlayer.set_orientation(World.world.getCryptManager().getIntByHashedValue(path.charAt(path.length() - 3)));
+                    activePlayer.getCurCell().addPlayer(activePlayer);
                     SocketManager.GAME_SEND_BN(this);
                     if (GA.tp) {
                         GA.tp = false;
-                        this.player.teleport((short) 9864, 265);
+                        activePlayer.teleport((short) 9864, 265);
                         return;
                     }
                 }
@@ -5515,16 +5544,28 @@ public class GameClient {
         if (this.player.getFight().getState() != Constant.FIGHT_STATE_PLACE)
             return;
 
-        this.player.setReady(packet.substring(2).equalsIgnoreCase("1"));
+        boolean readyState = packet.substring(2).equalsIgnoreCase("1");
+        this.player.setReady(readyState);
         this.player.getFight().verifIfAllReady();
-        SocketManager.GAME_SEND_FIGHT_PLAYER_READY_TO_FIGHT(this.player.getFight(), 3, this.player.getId(), packet.substring(2).equalsIgnoreCase("1"));
+        SocketManager.GAME_SEND_FIGHT_PLAYER_READY_TO_FIGHT(this.player.getFight(), 3, this.player.getId(), readyState);
 
         final Party party = this.player.getParty();
 
         if(party != null && party.getMaster() != null && party.getMaster().getName().equals(this.player.getName())) {
             TimerWaiter.addNext(() -> party.getPlayers().stream()
                     .filter(follower -> party.isWithTheMaster(follower, true, false))
-                    .forEach(follower -> follower.getGameClient().readyFight(packet)), 1, TimeUnit.SECONDS);
+                    .forEach(follower -> {
+                        if (follower.isBotFollowerOf(this.player)) {
+                            Fight fight = follower.getFight();
+                            if (fight != null && fight.getState() == Constant.FIGHT_STATE_PLACE) {
+                                follower.setReady(readyState);
+                                fight.verifIfAllReady();
+                                SocketManager.GAME_SEND_FIGHT_PLAYER_READY_TO_FIGHT(fight, 3, follower.getId(), readyState);
+                            }
+                        } else if (follower.getGameClient() != null) {
+                            follower.getGameClient().readyFight(packet);
+                        }
+                    }), 1, TimeUnit.SECONDS);
         }
     }
 
@@ -8153,11 +8194,18 @@ public class GameClient {
     }
 
     public synchronized void removeAction(GameAction GA) {
+        if (GA == null) {
+            return;
+        }
         if (GA.actionId == 1)
             walk = false;
         if (Config.debug)
             World.world.logger.debug("Game >  Delete action id : " + GA.id);
         actions.remove(GA.id);
+
+        if (this.player == null) {
+            return;
+        }
 
         if (actions.get(-1) != null && GA.actionId == 1)//Si la queue est pas vide
         {

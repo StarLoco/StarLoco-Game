@@ -164,6 +164,7 @@ public class Player implements Scripted<SPlayer>, Actor {
     private final Map<Integer, Integer> tilemanTeleportMarkers = new HashMap<>();
     private int nextTilemanMarkerId = -200000000;
     private boolean botControlled;
+    private int botMasterId = -1;
     private boolean oneWindow;
     private String botAiProfile = "";
     private static final int TILEMAN_MARKER_TEMPLATE_ID = 9999;
@@ -1246,6 +1247,9 @@ public class Player implements Scripted<SPlayer>, Actor {
 
     public void setBotControlled(boolean botControlled) {
         this.botControlled = botControlled;
+        if (!botControlled) {
+            this.botMasterId = -1;
+        }
     }
 
     public String getBotAiProfile() {
@@ -1254,6 +1258,48 @@ public class Player implements Scripted<SPlayer>, Actor {
 
     public void setBotAiProfile(String botAiProfile) {
         this.botAiProfile = botAiProfile == null ? "" : botAiProfile.trim();
+    }
+
+    public void assignBotMaster(Player master) {
+        this.botMasterId = master != null ? master.getId() : -1;
+    }
+
+    public void clearBotMaster() {
+        this.botMasterId = -1;
+    }
+
+    public int getBotMasterId() {
+        return botMasterId;
+    }
+
+    public boolean isBotFollowerOf(Player master) {
+        return botControlled && master != null && botMasterId == master.getId();
+    }
+
+    public boolean usesBotAi() {
+        return botControlled && !"blank".equalsIgnoreCase(botAiProfile);
+    }
+
+    public boolean sharesConnectionWith(Player other) {
+        if (other == null) {
+            return false;
+        }
+
+        if (this.isBotFollowerOf(other) || other.isBotFollowerOf(this)) {
+            return true;
+        }
+
+        if (this.getAccount() == null || other.getAccount() == null) {
+            return false;
+        }
+
+        String myIp = this.getAccount().getCurrentIp();
+        String otherIp = other.getAccount().getCurrentIp();
+        if (myIp == null || otherIp == null) {
+            return false;
+        }
+
+        return myIp.equalsIgnoreCase(otherIp);
     }
 
     public boolean isReady() {

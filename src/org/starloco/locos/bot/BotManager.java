@@ -3,6 +3,7 @@ package org.starloco.locos.bot;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,6 +16,7 @@ import org.starloco.locos.database.data.game.BotData;
 import org.starloco.locos.database.data.login.AccountData;
 import org.starloco.locos.database.data.login.PlayerData;
 import org.starloco.locos.game.BotGameClient;
+import org.starloco.locos.game.GameClient;
 import org.starloco.locos.game.DuelService;
 import org.starloco.locos.game.world.World;
 import org.starloco.locos.kernel.Config;
@@ -27,6 +29,33 @@ public final class BotManager {
 
     private BotManager() {
         // Static utility class
+    }
+
+    public enum FollowerSummonStatus {
+        SUCCESS,
+        ACCOUNT_NOT_FOUND,
+        CHARACTER_NOT_FOUND,
+        CHARACTER_IN_FIGHT,
+        INVALID_MASTER_STATE,
+        CHARACTER_ALREADY_ONLINE
+    }
+
+    public static final class FollowerSummonResult {
+        private final FollowerSummonStatus status;
+        private final Player follower;
+
+        private FollowerSummonResult(FollowerSummonStatus status, Player follower) {
+            this.status = status;
+            this.follower = follower;
+        }
+
+        public FollowerSummonStatus getStatus() {
+            return status;
+        }
+
+        public Player getFollower() {
+            return follower;
+        }
     }
 
     public static void initialize() {
@@ -98,13 +127,104 @@ public final class BotManager {
             return;
         }
 
-        spawnPlayer(player, definitionsByPlayerId.get(player.getId()));
+        BotDefinition definition = definitionsByPlayerId.get(player.getId());
+        if (definition != null) {
+            spawnPlayer(player, definition);
+            return;
+        }
+
+        int masterId = player.getBotMasterId();
+        Player master = masterId > 0 ? World.world.getPlayer(masterId) : null;
+
+        if (master != null && moveFollowerToMaster(player, master)) {
+            return;
+        }
+
+        spawnPlayer(player, null);
+    }
+
+    public static FollowerSummonResult summonFollower(String accountName, String characterName, Player master) {
+        if (master == null || master.getCurMap() == null || master.getCurCell() == null) {
+            return new FollowerSummonResult(FollowerSummonStatus.INVALID_MASTER_STATE, null);
+        }
+
+        if (accountName == null || accountName.isEmpty()) {
+            return new FollowerSummonResult(FollowerSummonStatus.ACCOUNT_NOT_FOUND, null);
+        }
+
+        if (characterName == null || characterName.isEmpty()) {
+            return new FollowerSummonResult(FollowerSummonStatus.CHARACTER_NOT_FOUND, null);
+        }
+
+        Account account = World.world.getAccountByName(accountName);
+        if (account == null) {
+            account = DatabaseManager.get(AccountData.class).loadByName(accountName);
+        }
+
+        if (account == null) {
+            logger.warn("Follower summon failed: unknown account '{}'.", accountName);
+            return new FollowerSummonResult(FollowerSummonStatus.ACCOUNT_NOT_FOUND, null);
+        }
+
+        DatabaseManager.get(PlayerData.class).loadByAccountId(account.getId());
+        Player follower = World.world.getPlayerByName(characterName);
+
+        if (follower == null || follower.getAccID() != account.getId()) {
+            logger.warn("Follower summon failed: unable to find character '{}' on account '{}'.", characterName, accountName);
+            return new FollowerSummonResult(FollowerSummonStatus.CHARACTER_NOT_FOUND, null);
+        }
+
+        if (isFollowerAlreadyOnline(follower)) {
+            logger.warn("Follower summon failed: character '{}' is already online.", characterName);
+            return new FollowerSummonResult(FollowerSummonStatus.CHARACTER_ALREADY_ONLINE, follower);
+        }
+
+        if (follower.getFight() != null) {
+            logger.warn("Follower summon failed: character '{}' is currently in a fight.", characterName);
+            return new FollowerSummonResult(FollowerSummonStatus.CHARACTER_IN_FIGHT, follower);
+        }
+
+        attachBotClient(account, follower, definitionsByPlayerId.get(follower.getId()));
+        follower.setBotAiProfile("blank");
+
+        if (!moveFollowerToMaster(follower, master)) {
+            return new FollowerSummonResult(FollowerSummonStatus.INVALID_MASTER_STATE, follower);
+        }
+
+        follower.assignBotMaster(master);
+        logger.info("Follower '{}' successfully summoned next to '{}'.", follower.getName(), master.getName());
+        return new FollowerSummonResult(FollowerSummonStatus.SUCCESS, follower);
+    }
+
+    private static boolean isFollowerAlreadyOnline(Player follower) {
+        if (follower == null) {
+            return false;
+        }
+
+        if (follower.isBotControlled()) {
+            return false;
+        }
+
+        if (!follower.isOnline()) {
+            return false;
+        }
+
+        if (follower.getAccount() == null) {
+            return true;
+        }
+
+        return !(follower.getAccount().getGameClient() instanceof BotGameClient);
     }
 
     private static void attachBotClient(Account account, Player player, BotDefinition definition) {
         if (!(account.getGameClient() instanceof BotGameClient)) {
             BotGameClient client = new BotGameClient(account);
             account.setGameClient(client);
+        }
+
+        GameClient client = account.getGameClient();
+        if (client != null) {
+            client.attachPlayer(player);
         }
 
         account.setCurrentPlayer(player);
@@ -164,6 +284,50 @@ public final class BotManager {
             return;
         }
 
+        placeBotOnMap(player, map, cell);
+
+        logger.info("Bot character '{}' spawned at map {} cell {} using profile '{}'.", player.getName(), mapId, cellId, player.getBotAiProfile());
+    }
+
+    private static boolean moveFollowerToMaster(Player follower, Player master) {
+        if (follower == null || master == null) {
+            return false;
+        }
+
+        GameMap map = master.getCurMap();
+        GameCase masterCell = master.getCurCell();
+
+        if (map == null || masterCell == null) {
+            logger.warn("Unable to move follower '{}' because the master '{}' is not on a valid map.",
+                    follower != null ? follower.getName() : "unknown",
+                    master != null ? master.getName() : "unknown");
+            return false;
+        }
+
+        GameCase targetCell = masterCell;
+        if (!targetCell.isWalkable(false)) {
+            int fallbackId = map.getRandomFreeCellId();
+            if (fallbackId < 0) {
+                logger.warn("Unable to find a valid cell on map {} for follower '{}'.", map.getId(), follower.getName());
+                return false;
+            }
+            targetCell = map.getCase(fallbackId);
+        }
+
+        if (targetCell == null) {
+            logger.warn("Unable to resolve a spawn cell for follower '{}'.", follower.getName());
+            return false;
+        }
+
+        placeBotOnMap(follower, map, targetCell);
+        return true;
+    }
+
+    private static void placeBotOnMap(Player player, GameMap map, GameCase cell) {
+        if (player == null || map == null || cell == null) {
+            return;
+        }
+
         if (player.getCurCell() != null) {
             player.getCurCell().removePlayer(player);
         }
@@ -175,7 +339,22 @@ public final class BotManager {
         player.setDuelId(-1);
         player.setReady(false);
         map.addPlayer(player);
+    }
 
-        logger.info("Bot character '{}' spawned at map {} cell {} using profile '{}'.", player.getName(), mapId, cellId, player.getBotAiProfile());
+    public static void disconnectFollowersOf(Player master) {
+        if (master == null) {
+            return;
+        }
+
+        List<Player> followers = World.world.getOnlinePlayers().stream()
+                .filter(player -> player != null && player.isBotFollowerOf(master))
+                .collect(Collectors.toList());
+
+        for (Player follower : followers) {
+            follower.clearBotMaster();
+            if (follower.getAccount() != null) {
+                follower.getAccount().disconnect(follower);
+            }
+        }
     }
 }

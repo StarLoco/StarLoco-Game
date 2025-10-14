@@ -75,6 +75,9 @@ public class Party {
         player.follower.clear();
         player.setParty(null);
         player.setOneWindow(false);
+        if (player.isBotControlled()) {
+            player.clearBotMaster();
+        }
         this.players.removeIf(player1 ->  player1.getId() == player.getId());
 
         for(Player member : this.players) {
@@ -152,9 +155,11 @@ public class Party {
     }
 
     private boolean haveSameIp(Player follower) {
-        if(follower.getAccount() != null && this.master != null && this.master.getAccount() != null)
-            return follower.getAccount().getCurrentIp().equals(this.master.getAccount().getCurrentIp());
-        return false;
+        if (follower == null || this.master == null) {
+            return false;
+        }
+
+        return follower.sharesConnectionWith(this.master);
     }
 
     public MasterOption getOptionByPlayer(Player player) {

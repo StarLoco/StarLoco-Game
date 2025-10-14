@@ -1,5 +1,6 @@
 package org.starloco.locos.client;
 
+import org.starloco.locos.bot.BotManager;
 import org.starloco.locos.database.data.game.QuestProgressData;
 import org.starloco.locos.kernel.Config;
 import org.starloco.locos.kernel.Constant;
@@ -500,6 +501,9 @@ public class Account {
             GameClient.leaveExchange(player);
         if (player.getParty() != null)
             player.getParty().leave(player);
+        if (!player.isBotControlled()) {
+            BotManager.disconnectFollowersOf(player);
+        }
         if (player.getMount() != null)
             DatabaseManager.get(MountData.class).update(player.getMount());
         if (player.getFight() != null) {

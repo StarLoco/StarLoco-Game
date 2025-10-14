@@ -122,6 +122,7 @@ public class DatabaseManager {
         this.daos.add(new HeroicMobsGroupsData(this.game));
         this.daos.add(new QuestProgressData(this.game));
         this.daos.add(new ZoneBonusStateData(this.game));
+        this.daos.add(new FollowerData(this.game));
         this.daos.add(new BotData(this.game));
         //endregion
     }

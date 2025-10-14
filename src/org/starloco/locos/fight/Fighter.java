@@ -72,7 +72,7 @@ public abstract  class Fighter implements Comparable<Fighter>, Scripted<Object>,
     }
 
     public static Fighter NewPlayer(Fight f, Player player) {
-        Fighter fi = player.isBotControlled() ? new BotPlayerFighter(f, player) : new PlayerFighter(f, player);
+        Fighter fi = player.usesBotAi() ? new BotPlayerFighter(f, player) : new PlayerFighter(f, player);
         fi.init();
         return fi;
     }

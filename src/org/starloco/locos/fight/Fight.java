@@ -3339,6 +3339,15 @@ public class Fight {
             this.getAllChallenges().values().stream().filter(Objects::nonNull).forEach(c -> c.onPlayerMove(fighter, false));
 
         fighter.getPlayer().getGameClient().addAction(GA);
+
+        Player mover = fighter.getPlayer();
+        if (mover != null && mover.isBotControlled() && !mover.usesBotAi()) {
+            GameClient client = mover.getGameClient();
+            if (client != null) {
+                String ackPacket = "GKK" + GA.id;
+                TimerWaiter.addNext(() -> client.handleServerActionAck(ackPacket), 0);
+            }
+        }
         return true;
     }
 
@@ -4344,9 +4353,9 @@ public class Fight {
                     TimerWaiter.addNext(() -> {
                         for (Player target : player.getParty().getPlayers()) {
                             if (target.getId() != player.getId() && target.getCurMap().getId() == player.getCurMap().getId() && target.getFight() == null) {
-                                if (player.getAccount() != null && target.getAccount() != null &&
-                                        target.getAccount().getCurrentIp().equalsIgnoreCase(player.getAccount().getCurrentIp()))
+                                if (target.sharesConnectionWith(player)) {
                                     target.send("GE");
+                                }
                             }
                         }
                     }, 1000);
