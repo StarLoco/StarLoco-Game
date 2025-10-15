@@ -5,6 +5,7 @@ import org.starloco.locos.area.map.CellsDataProvider;
 import org.starloco.locos.area.map.GameCase;
 import org.starloco.locos.area.map.GameMap;
 import org.starloco.locos.area.map.MapData;
+import org.starloco.locos.area.map.MapPathfinder;
 import org.starloco.locos.entity.map.MountPark;
 import org.starloco.locos.entity.map.Trunk;
 import org.starloco.locos.client.Player;
@@ -50,6 +51,25 @@ public class SocketManager {
         if (client != null && client.getSession() != null && !client.getSession().isClosing() && client.getSession().isConnected()) {
             client.send(packet);
         }
+    }
+
+    public static void GAME_SEND_MOVETO_STEP(GameClient client, int sessionId, MapPathfinder.MapTransition transition, int stepId, String path) {
+        if (client == null || transition == null) {
+            return;
+        }
+
+        StringBuilder packet = new StringBuilder("GWM");
+        packet.append(sessionId).append('|')
+                .append(stepId).append('|')
+                .append(transition.getSourceMapId()).append('|')
+                .append(transition.getSourceCellId()).append('|')
+                .append(transition.getDestinationMapId()).append('|')
+                .append(transition.getDestinationCellId()).append('|')
+                .append(transition.getTypeToken()).append('|');
+        if (path != null) {
+            packet.append(path);
+        }
+        send(client, packet.toString());
     }
 
     public static void GAME_SEND_UPDATE_ITEM(Player P, GameObject obj) // Utilis� pour tours bonbon

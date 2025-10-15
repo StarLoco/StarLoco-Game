@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
@@ -27,8 +28,11 @@ import org.starloco.locos.script.DataScriptVM;
 import org.starloco.locos.util.Pair;
 import org.apache.mina.core.session.IoSession;
 import org.starloco.locos.area.Area;
+import org.starloco.locos.area.SubArea;
 import org.starloco.locos.area.map.GameCase;
 import org.starloco.locos.area.map.GameMap;
+import org.starloco.locos.area.map.MapPathfinder;
+import org.starloco.locos.area.map.ScriptMapData;
 import org.starloco.locos.auction.AuctionManager;
 import org.starloco.locos.client.Account;
 import org.starloco.locos.client.Player;
@@ -98,9 +102,11 @@ public class GameClient {
     private final Map<Integer, Deque<GiftRecord>> pendingGifts = new LinkedHashMap<>();
     private final List<GiftRecord> giftStack = new ArrayList<>();
     private final Map<Integer, GameAction> actions = new HashMap<>();
+    private final Map<Integer, MapPathfinder.ClientMovementSession> clientTravelSessions = new HashMap<>();
     public long timeLastTradeMsg = 0, timeLastRecrutmentMsg = 0, timeLastAlignMsg = 0, timeLastChatMsg = 0, timeLastIncarnamMsg = 0, timeLastTaverne, lastPacketTime = 0, action = 0;
 
     private String preparedKeys;
+    private int nextClientTravelSessionId = 1;
 
     public GameClient(IoSession session) {
         this.session = session;
@@ -286,6 +292,11 @@ public class GameClient {
             case 'L':
                 getCharacters(/*(packet.length() == 2)*/);
                 break;
+            case 'M':
+                if (packet.length() >= 3 && packet.charAt(2) == 'M') {
+                    handleMoveToPositionRequest(packet.substring(3));
+                }
+                break;
             case 'R':
                 hardcodeRevive(Integer.parseInt(packet.substring(2)));
                 break;
@@ -466,6 +477,90 @@ public class GameClient {
         if (refundedCapital != 0) {
             this.player.addCapital(refundedCapital);
         }
+    }
+
+    private void handleMoveToPositionRequest(String payload) {
+        if (this.player == null) {
+            return;
+        }
+
+        GameMap currentMap = this.player.getCurMap();
+        if (currentMap == null) {
+            this.player.sendMessage("Unable to determine your current map.");
+            return;
+        }
+
+        if (payload == null || payload.isEmpty()) {
+            this.player.sendMessage("Unable to process the map navigator request: no coordinates provided.");
+            return;
+        }
+
+        String[] parts = payload.split("\\|");
+        if (parts.length < 2) {
+            this.player.sendMessage("Unable to process the map navigator request: malformed payload.");
+            return;
+        }
+
+        final int targetX;
+        final int targetY;
+        try {
+            targetX = Integer.parseInt(parts[0]);
+            targetY = Integer.parseInt(parts[1]);
+        } catch (NumberFormatException e) {
+            this.player.sendMessage("Unable to process the map navigator request: invalid coordinates.");
+            return;
+        }
+
+        int hintedSubArea = -1;
+        if (parts.length >= 3 && !parts[2].isEmpty()) {
+            try {
+                hintedSubArea = Integer.parseInt(parts[2]);
+            } catch (NumberFormatException ignored) {
+                hintedSubArea = -1;
+            }
+        }
+
+        int playerSuperArea = Optional.ofNullable(currentMap.getArea())
+                .map(Area::getSuperArea)
+                .orElse(-1);
+
+        List<ScriptMapData> candidates = World.world.getAllMapData().stream()
+                .filter(Objects::nonNull)
+                .filter(data -> data.x == targetX && data.y == targetY)
+                .filter(data -> {
+                    if (playerSuperArea < 0) {
+                        return true;
+                    }
+                    SubArea subArea = data.getSubArea();
+                    if (subArea == null || subArea.getArea() == null) {
+                        return false;
+                    }
+                    return subArea.getArea().getSuperArea() == playerSuperArea;
+                })
+                .collect(Collectors.toList());
+
+        if (candidates.isEmpty()) {
+            this.player.sendMessage("No map was found at (" + targetX + ", " + targetY + ") in this region.");
+            return;
+        }
+
+        int currentMapId = currentMap.getId();
+        final int hintedSubAreaFinal = hintedSubArea;
+
+        Comparator<ScriptMapData> comparator = Comparator
+                .comparing((ScriptMapData data) -> Config.zoneXpBonusWhitelist.contains(data.subAreaID) ? 0 : 1)
+                .thenComparing(data -> hintedSubAreaFinal > 0 && data.subAreaID == hintedSubAreaFinal ? 0 : 1)
+                .thenComparing(data -> this.player.hasUnlocked(data.id) ? 0 : 1)
+                .thenComparingInt(data -> Math.abs(data.id - currentMapId))
+                .thenComparingInt(data -> data.id);
+
+        ScriptMapData destination = candidates.stream().min(comparator).orElse(null);
+        if (destination == null) {
+            this.player.sendMessage("Unable to select a destination map at (" + targetX + ", " + targetY + ").");
+            return;
+        }
+
+        CommandPlayer.startMoveto(this.player, destination.id);
     }
 
     private void switchCharacter() {
@@ -4434,6 +4529,9 @@ public class GameClient {
             case 'R':
                 readyFight(packet);
                 break;
+            case 'W':
+                handleClientTravelPacket(packet);
+                break;
             case 't':
                 if (!handleOneWindowPassTurn() && this.player.getFight() != null) {
                     this.player.getFight().playerPass(this.player);
@@ -4444,6 +4542,68 @@ public class GameClient {
                     getExtraInformations();
                 }
                 break;
+        }
+    }
+
+    private void handleClientTravelPacket(String packet) {
+        if (packet.length() < 3) {
+            return;
+        }
+
+        char sub = packet.charAt(2);
+        switch (sub) {
+            case 'K':
+                handleClientTravelAck(packet.substring(3));
+                break;
+            case 'E':
+                handleClientTravelError(packet.substring(3));
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void handleClientTravelAck(String payload) {
+        if (payload == null || payload.isEmpty()) {
+            return;
+        }
+
+        String[] parts = payload.split("\\|");
+        if (parts.length < 4) {
+            return;
+        }
+
+        try {
+            int sessionId = Integer.parseInt(parts[0]);
+            int stepId = Integer.parseInt(parts[1]);
+            int mapId = Integer.parseInt(parts[2]);
+            int cellId = Integer.parseInt(parts[3]);
+
+            MapPathfinder.ClientMovementSession session = getClientTravelSession(sessionId);
+            if (session != null) {
+                session.onClientAcknowledge(stepId, mapId, cellId);
+            }
+        } catch (NumberFormatException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private void handleClientTravelError(String payload) {
+        if (payload == null || payload.isEmpty()) {
+            return;
+        }
+
+        String[] parts = payload.split("\\|", 2);
+        try {
+            int sessionId = Integer.parseInt(parts[0]);
+            String reason = parts.length > 1 ? parts[1] : null;
+
+            MapPathfinder.ClientMovementSession session = getClientTravelSession(sessionId);
+            if (session != null) {
+                session.cancel(reason != null ? "Client reported: " + reason : "Client cancelled the movement.");
+            }
+        } catch (NumberFormatException e) {
+            e.printStackTrace();
         }
     }
 
@@ -5336,12 +5496,12 @@ public class GameClient {
         }
     }
 
-    public synchronized boolean performServerDrivenWalk(String path) {
+    public synchronized GameAction performServerDrivenWalk(String path, boolean autoAcknowledge) {
         if (this.player == null || path == null || path.length() < 3) {
-            return false;
+            return null;
         }
         if (this.player.getCurMap() == null || this.player.getCurCell() == null) {
-            return false;
+            return null;
         }
 
         boolean previousWalkFast = this.player.walkFast;
@@ -5363,16 +5523,45 @@ public class GameClient {
             this.player.setSitted(false);
             this.player.setAway(true);
 
-            handleServerActionAck("GKK" + action.id);
-            return true;
+            if (autoAcknowledge) {
+                handleServerActionAck("GKK" + action.id);
+            }
+            return action;
         } catch (Exception e) {
             if (action != null) {
                 removeAction(action);
             }
-            return false;
+            return null;
         } finally {
             this.player.walkFast = previousWalkFast;
         }
+    }
+
+    public synchronized boolean performServerDrivenWalk(String path) {
+        return performServerDrivenWalk(path, true) != null;
+    }
+
+    public synchronized int reserveClientTravelSessionId() {
+        return nextClientTravelSessionId++;
+    }
+
+    public synchronized boolean registerClientTravelSession(int sessionId, MapPathfinder.ClientMovementSession session) {
+        if (session == null || clientTravelSessions.containsKey(sessionId)) {
+            return false;
+        }
+        clientTravelSessions.put(sessionId, session);
+        return true;
+    }
+
+    public synchronized void unregisterClientTravelSession(int sessionId, MapPathfinder.ClientMovementSession session) {
+        MapPathfinder.ClientMovementSession active = clientTravelSessions.get(sessionId);
+        if (active == session) {
+            clientTravelSessions.remove(sessionId);
+        }
+    }
+
+    public synchronized MapPathfinder.ClientMovementSession getClientTravelSession(int sessionId) {
+        return clientTravelSessions.get(sessionId);
     }
 
     public void handleServerActionAck(String packet) {

@@ -1025,17 +1025,6 @@ public class CommandPlayer {
     }
 
     private static boolean commandMoveTo(Player player, String msg) {
-        if (player.getCurMap() == null) {
-            player.sendMessage("Unable to determine your current map.");
-            return true;
-        }
-
-        if (player.isInPrison() || player.cantTP() || player.getFight() != null || player.isDead() != 0
-                || player.isGhost() || player.getExchangeAction() != null) {
-            player.sendMessage("You cannot travel right now.");
-            return true;
-        }
-
         String[] parts = msg.split(" ");
         if (parts.length < 2) {
             player.sendMessage("Usage: .moveto <mapId>");
@@ -1050,28 +1039,48 @@ public class CommandPlayer {
             return true;
         }
 
+        startMoveto(player, targetMapId);
+        return true;
+    }
+
+    public static boolean startMoveto(Player player, int targetMapId) {
+        if (player == null) {
+            return false;
+        }
+
+        if (player.getCurMap() == null) {
+            player.sendMessage("Unable to determine your current map.");
+            return false;
+        }
+
+        if (player.isInPrison() || player.cantTP() || player.getFight() != null || player.isDead() != 0
+                || player.isGhost() || player.getExchangeAction() != null) {
+            player.sendMessage("You cannot travel right now.");
+            return false;
+        }
+
         Optional<ScriptMapData> destinationData = World.world.getMapData(targetMapId);
         if (!destinationData.isPresent()) {
             player.sendMessage("Unknown map id: " + targetMapId);
-            return true;
+            return false;
         }
 
         Optional<MapPathfinder.MapPath> pathOptional = MapPathfinder.findPath(player, targetMapId);
         if (!pathOptional.isPresent()) {
             player.sendMessage("Unable to find a valid path to map " + targetMapId + ".");
-            return true;
+            return false;
         }
 
         MapPathfinder.MapPath path = pathOptional.get();
         if (path.isEmpty()) {
             player.sendMessage("You are already on map " + targetMapId + ".");
-            return true;
+            return false;
         }
 
         long totalZaapCost = path.estimateZaapCost(player);
         if (totalZaapCost > player.getKamas()) {
             player.sendMessage("You need " + totalZaapCost + " kamas to use the required Zaaps.");
-            return true;
+            return false;
         }
 
         int stepCount = path.getSteps().size();
@@ -1089,13 +1098,17 @@ public class CommandPlayer {
 
         player.sendMessage(summary.toString());
 
-        if (!MapPathfinder.executePath(player, path)) {
-            player.sendMessage("Movement to map " + targetMapId + " was interrupted.");
-            return true;
-        }
+        ScriptMapData destinationInfo = destinationData.get();
+        MapPathfinder.executePath(player, path).whenComplete((success, throwable) -> {
+            if (throwable != null) {
+                player.sendMessage("Movement to map " + targetMapId + " was interrupted.");
+                return;
+            }
 
-        ScriptMapData destInfo = destinationData.get();
-        player.sendMessage("Arrived on map " + targetMapId + " (" + destInfo.x + ", " + destInfo.y + ").");
+            if (Boolean.TRUE.equals(success)) {
+                player.sendMessage("Arrived on map " + targetMapId + " (" + destinationInfo.x + ", " + destinationInfo.y + ").");
+            }
+        });
         return true;
     }
 

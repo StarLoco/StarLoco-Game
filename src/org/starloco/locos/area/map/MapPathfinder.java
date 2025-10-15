@@ -1,18 +1,26 @@
 package org.starloco.locos.area.map;
 
-import org.starloco.locos.client.Player;
 import org.starloco.locos.common.Formulas;
 import org.starloco.locos.common.PathFinding;
 import org.starloco.locos.common.SocketManager;
+import org.starloco.locos.client.Player;
+import org.starloco.locos.game.GameClient;
+import org.starloco.locos.game.action.GameAction;
 import org.starloco.locos.game.world.World;
+import org.starloco.locos.kernel.Config;
 import org.starloco.locos.kernel.Constant;
 import org.starloco.locos.util.Pair;
+import org.starloco.locos.util.TimerWaiter;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 public final class MapPathfinder {
     private static final int TELEPORT_WEIGHT = 1;
     private static final int ZAAP_WEIGHT = 1;
+    private static final int LOCKED_MAP_PENALTY = 1000;
 
     private MapPathfinder() {
     }
@@ -65,6 +73,10 @@ public final class MapPathfinder {
 
         public boolean isZaap() {
             return type == TransitionType.ZAAP;
+        }
+
+        public String getTypeToken() {
+            return type.name();
         }
     }
 
@@ -131,16 +143,28 @@ public final class MapPathfinder {
         private final int entryCellId;
         private final int cost;
         private final int estimatedTotal;
+        private final int lockedSteps;
         private final SearchNode previous;
         private final MapTransition transition;
 
-        private SearchNode(int mapId, int entryCellId, int cost, int estimatedTotal, SearchNode previous, MapTransition transition) {
+        private SearchNode(int mapId, int entryCellId, int cost, int estimatedTotal, int lockedSteps, SearchNode previous, MapTransition transition) {
             this.mapId = mapId;
             this.entryCellId = entryCellId;
             this.cost = cost;
             this.estimatedTotal = estimatedTotal;
+            this.lockedSteps = lockedSteps;
             this.previous = previous;
             this.transition = transition;
+        }
+    }
+
+    private static final class StateVisit {
+        private final int cost;
+        private final int lockedSteps;
+
+        private StateVisit(int cost, int lockedSteps) {
+            this.cost = cost;
+            this.lockedSteps = lockedSteps;
         }
     }
 
@@ -170,6 +194,9 @@ public final class MapPathfinder {
                 int destinationMapId = destination.first;
                 int destinationCellId = destination.second;
                 if (destinationMapId <= 0) {
+                    continue;
+                }
+                if (!World.world.getMapData(destinationMapId).isPresent()) {
                     continue;
                 }
                 transitions.add(new MapTransition(data.id, entry.getKey(), destinationMapId, destinationCellId, TransitionType.TELEPORT, TELEPORT_WEIGHT));
@@ -202,18 +229,19 @@ public final class MapPathfinder {
 
         PriorityQueue<SearchNode> open = new PriorityQueue<>(Comparator
                 .comparingInt((SearchNode node) -> node.estimatedTotal)
-                .thenComparingInt(node -> node.cost));
+                .thenComparingInt(node -> node.cost)
+                .thenComparingInt(node -> node.lockedSteps));
 
-        Map<Long, Integer> bestCosts = new HashMap<>();
+        Map<Long, StateVisit> bestStates = new HashMap<>();
         int startMapId = currentMap.getId();
         GameCase startCell = player.getCurCell();
         if (startCell == null) {
             return Optional.empty();
         }
 
-        SearchNode start = new SearchNode(startMapId, startCell.getId(), 0, heuristic(startMapId, targetMapId), null, null);
+        SearchNode start = new SearchNode(startMapId, startCell.getId(), 0, heuristic(startMapId, targetMapId), 0, null, null);
         open.add(start);
-        bestCosts.put(stateKey(startMapId, start.entryCellId), 0);
+        bestStates.put(stateKey(startMapId, start.entryCellId), new StateVisit(0, 0));
 
         while (!open.isEmpty()) {
             SearchNode node = open.poll();
@@ -222,12 +250,24 @@ public final class MapPathfinder {
             }
 
             long nodeKey = stateKey(node.mapId, node.entryCellId);
-            if (node.cost > bestCosts.getOrDefault(nodeKey, Integer.MAX_VALUE)) {
+            StateVisit visit = bestStates.get(nodeKey);
+            if (visit != null) {
+                if (node.cost > visit.cost) {
+                    continue;
+                }
+                if (node.cost == visit.cost && node.lockedSteps > visit.lockedSteps) {
+                    continue;
+                }
+            }
+
+            if (!World.world.getMapData(node.mapId).isPresent()) {
                 continue;
             }
 
-            GameMap map = World.world.getMap(node.mapId);
-            if (map == null) {
+            GameMap map;
+            try {
+                map = World.world.getMap(node.mapId);
+            } catch (IllegalStateException e) {
                 continue;
             }
 
@@ -235,20 +275,38 @@ public final class MapPathfinder {
                 if (!isTransitionReachable(map, node.entryCellId, transition)) {
                     continue;
                 }
-                int newCost = node.cost + transition.getWeight();
+                boolean unlocked = isMapUnlockedFor(player, transition.getDestinationMapId());
+                int penalty = unlocked ? 0 : LOCKED_MAP_PENALTY;
+                int lockedSteps = node.lockedSteps + (unlocked ? 0 : 1);
+                int newCost = node.cost + transition.getWeight() + penalty;
                 long key = stateKey(transition.getDestinationMapId(), transition.getDestinationCellId());
-                int currentBest = bestCosts.getOrDefault(key, Integer.MAX_VALUE);
-                if (newCost >= currentBest) {
-                    continue;
+                StateVisit currentBest = bestStates.get(key);
+                if (currentBest != null) {
+                    if (newCost > currentBest.cost) {
+                        continue;
+                    }
+                    if (newCost == currentBest.cost && lockedSteps >= currentBest.lockedSteps) {
+                        continue;
+                    }
                 }
 
-                bestCosts.put(key, newCost);
+                bestStates.put(key, new StateVisit(newCost, lockedSteps));
                 int estimate = newCost + heuristic(transition.getDestinationMapId(), targetMapId);
-                open.add(new SearchNode(transition.getDestinationMapId(), transition.getDestinationCellId(), newCost, estimate, node, transition));
+                open.add(new SearchNode(transition.getDestinationMapId(), transition.getDestinationCellId(), newCost, estimate, lockedSteps, node, transition));
             }
         }
 
         return Optional.empty();
+    }
+
+    private static boolean isMapUnlockedFor(Player player, int mapId) {
+        if (player == null) {
+            return true;
+        }
+        if (!Config.modeTileman) {
+            return true;
+        }
+        return player.hasUnlocked(mapId);
     }
 
     private static List<MapTransition> neighbors(int mapId, Set<Integer> knownZaaps) {
@@ -304,10 +362,11 @@ public final class MapPathfinder {
 
     private static MapPath buildPath(SearchNode node) {
         List<MapTransition> reversed = new ArrayList<>();
-        int cost = node.cost;
+        int cost = 0;
         SearchNode cursor = node;
         while (cursor != null && cursor.transition != null) {
             reversed.add(cursor.transition);
+            cost += cursor.transition.getWeight();
             cursor = cursor.previous;
         }
         Collections.reverse(reversed);
@@ -336,105 +395,304 @@ public final class MapPathfinder {
         return path != null;
     }
 
-    public static boolean executePath(Player player, MapPath path) {
-        if (player == null || path == null || path.isEmpty()) {
-            return true;
+    public static CompletableFuture<Boolean> executePath(Player player, MapPath path) {
+        CompletableFuture<Boolean> result = new CompletableFuture<>();
+        if (player == null || path == null) {
+            result.complete(false);
+            return result;
+        }
+
+        if (path.isEmpty()) {
+            result.complete(true);
+            return result;
         }
 
         if (player.getCurMap() == null) {
-            return false;
+            player.sendMessage("Movement was cancelled because your current map could not be determined.");
+            result.complete(false);
+            return result;
         }
 
-        for (MapTransition transition : path.getSteps()) {
-            if (player.getFight() != null || player.cantTP()) {
-                return false;
+        GameClient client = player.getGameClient();
+        if (client == null || client.getSession() == null || client.getSession().isClosing()) {
+            player.sendMessage("Movement was cancelled because the client connection is not available.");
+            result.complete(false);
+            return result;
+        }
+
+        int sessionId = client.reserveClientTravelSessionId();
+        ClientMovementSession session = new ClientMovementSession(player, client, sessionId, path, result);
+        session.start();
+        return result;
+    }
+
+    public static final class ClientMovementSession {
+        private static final long ACK_TIMEOUT_MS = 15000L;
+        private static final long TRIGGER_POLL_DELAY_MS = 250L;
+        private static final int TRIGGER_MAX_ATTEMPTS = 40;
+
+        private final Player player;
+        private final GameClient client;
+        private final Iterator<MapTransition> iterator;
+        private final CompletableFuture<Boolean> result;
+        private final int sessionId;
+
+        private MapTransition currentTransition;
+        private int stepId = 0;
+        private boolean waitingForAck = false;
+        private boolean triggerResolved = false;
+        private ScheduledFuture<?> ackTimeoutTask;
+        private ScheduledFuture<?> triggerMonitorTask;
+
+        private ClientMovementSession(Player player, GameClient client, int sessionId, MapPath path, CompletableFuture<Boolean> result) {
+            this.player = player;
+            this.client = client;
+            this.sessionId = sessionId;
+            this.iterator = path.getSteps().iterator();
+            this.result = result;
+        }
+
+        private void start() {
+            if (!client.registerClientTravelSession(sessionId, this)) {
+                player.sendMessage("Unable to initiate the automated movement.");
+                result.complete(false);
+                return;
+            }
+            proceedToNextStep();
+        }
+
+        public void onClientAcknowledge(int acknowledgedStepId, int mapId, int cellId) {
+            if (result.isDone()) {
+                return;
             }
 
-            GameMap current = player.getCurMap();
-            if (current == null || current.getId() != transition.getSourceMapId()) {
-                return false;
+            if (!waitingForAck || acknowledgedStepId != stepId) {
+                return;
             }
 
-            if (!walkPlayerToCell(player, transition)) {
-                return false;
-            }
+            waitingForAck = false;
+            cancelAckTimeout();
+            cancelTriggerMonitor();
 
-            if (transition.isZaap()) {
-                GameMap updated = player.getCurMap();
-                if (updated == null || updated.getId() != transition.getSourceMapId()) {
-                    player.sendMessage("Failed to stay on map " + transition.getSourceMapId() + " to use the Zaap.");
-                    return false;
-                }
-
-                GameMap destination = World.world.getMap(transition.getDestinationMapId());
-                if (destination == null) {
-                    player.sendMessage("Unable to load destination map " + transition.getDestinationMapId() + ".");
-                    return false;
-                }
-                int cost = Formulas.calculZaapCost(player, updated, destination);
-                if (!player.addKamas(-cost)) {
-                    player.sendMessage("You do not have enough kamas to use the required Zaap.");
-                    return false;
-                }
-                SocketManager.GAME_SEND_STATS_PACKET(player);
-                if (destination.getCase(transition.getDestinationCellId()) == null) {
-                    player.sendMessage("Destination Zaap cell is invalid on map " + transition.getDestinationMapId() + ".");
-                    return false;
-                }
-                player.teleport(destination, transition.getDestinationCellId());
+            MapTransition transition = currentTransition;
+            if (transition == null) {
+                fail("Received a confirmation with no pending movement.");
+                return;
             }
 
             GameMap updated = player.getCurMap();
-            if (updated == null || updated.getId() != transition.getDestinationMapId()) {
-                player.sendMessage("Failed to reach map " + transition.getDestinationMapId() + ".");
-                return false;
-            }
-            if (updated.getCase(transition.getDestinationCellId()) == null) {
-                player.sendMessage("Destination cell " + transition.getDestinationCellId() + " is invalid on map " + transition.getDestinationMapId() + ".");
-                return false;
-            }
-
             GameCase finalCell = player.getCurCell();
-            if (finalCell == null || finalCell.getId() != transition.getDestinationCellId()) {
-                player.sendMessage("Failed to stand on destination cell " + transition.getDestinationCellId() + " after transition.");
-                return false;
+
+            if (updated == null || finalCell == null) {
+                fail("Movement was interrupted because your position is unknown.");
+                return;
+            }
+
+            if (updated.getId() != transition.getDestinationMapId() || finalCell.getId() != transition.getDestinationCellId()) {
+                fail("Failed to confirm arrival on map " + transition.getDestinationMapId() + ".");
+                return;
+            }
+
+            if (mapId != transition.getDestinationMapId() || cellId != transition.getDestinationCellId()) {
+                player.sendMessage("Warning: client reported unexpected destination coordinates.");
+            }
+
+            currentTransition = null;
+            triggerResolved = false;
+            TimerWaiter.addNext(this::proceedToNextStep, TRIGGER_POLL_DELAY_MS, TimeUnit.MILLISECONDS);
+        }
+
+        public void cancel(String reason) {
+            if (result.isDone()) {
+                return;
+            }
+            fail(reason != null ? reason : "Movement was cancelled by the client.");
+        }
+
+        private void proceedToNextStep() {
+            if (result.isDone()) {
+                return;
+            }
+
+            if (!iterator.hasNext()) {
+                complete(true);
+                return;
+            }
+
+            if (!canContinue()) {
+                fail("Movement was interrupted.");
+                return;
+            }
+
+            currentTransition = iterator.next();
+            triggerResolved = false;
+
+            GameMap current = player.getCurMap();
+            if (current == null || current.getId() != currentTransition.getSourceMapId()) {
+                fail("Failed to reach map " + currentTransition.getSourceMapId() + " to continue travelling.");
+                return;
+            }
+
+            GameCase currentCase = player.getCurCell();
+            if (currentCase == null) {
+                fail("Movement was interrupted because your position is unknown.");
+                return;
+            }
+
+            GameCase targetCase = current.getCase(currentTransition.getSourceCellId());
+            if (targetCase == null) {
+                fail("Trigger cell " + currentTransition.getSourceCellId() + " is invalid on map " + currentTransition.getSourceMapId() + ".");
+                return;
+            }
+
+            if (client.getSession() == null || client.getSession().isClosing()) {
+                fail("Movement was cancelled because the client connection is closing.");
+                return;
+            }
+
+            stepId++;
+            waitingForAck = true;
+
+            boolean requiresWalk = currentCase.getId() != targetCase.getId();
+            // When a walk is required we no longer pre-compute the compressed GA001 path; the
+            // client derives the movement locally and streams the resulting GA packets back.
+            String path = requiresWalk ? null : "";
+            SocketManager.GAME_SEND_MOVETO_STEP(client, sessionId, currentTransition, stepId, path);
+
+            if (!requiresWalk) {
+                current.onPlayerArriveOnCell(player, targetCase.getId());
+                onTriggerReached();
+            } else {
+                monitorTriggerCell(0);
+            }
+
+            scheduleAckTimeout(stepId);
+        }
+
+        private void monitorTriggerCell(int attempt) {
+            cancelTriggerMonitor();
+            triggerMonitorTask = TimerWaiter.addNext(() -> {
+                if (result.isDone() || currentTransition == null || !waitingForAck) {
+                    return;
+                }
+
+                GameCase currentCase = player.getCurCell();
+                if (currentCase != null && currentCase.getId() == currentTransition.getSourceCellId()) {
+                    onTriggerReached();
+                    return;
+                }
+
+                if (attempt >= TRIGGER_MAX_ATTEMPTS) {
+                    fail("Unable to reach trigger cell " + currentTransition.getSourceCellId() + ".");
+                    return;
+                }
+
+                monitorTriggerCell(attempt + 1);
+            }, TRIGGER_POLL_DELAY_MS, TimeUnit.MILLISECONDS);
+        }
+
+        private void onTriggerReached() {
+            if (triggerResolved) {
+                return;
+            }
+            triggerResolved = true;
+            cancelTriggerMonitor();
+
+            if (currentTransition != null && currentTransition.isZaap()) {
+                if (!handleZaapTeleport(currentTransition)) {
+                    fail("Failed to use the required Zaap.");
+                }
             }
         }
 
-        return true;
-    }
+        private boolean handleZaapTeleport(MapTransition transition) {
+            GameMap updated = player.getCurMap();
+            if (updated == null || updated.getId() != transition.getSourceMapId()) {
+                player.sendMessage("Failed to stay on map " + transition.getSourceMapId() + " to use the Zaap.");
+                return false;
+            }
 
-    private static boolean walkPlayerToCell(Player player, MapTransition transition) {
-        GameMap map = player.getCurMap();
-        if (map == null) {
-            return false;
-        }
-        GameCase currentCase = player.getCurCell();
-        if (currentCase == null) {
-            return false;
-        }
+            GameMap destination = World.world.getMap(transition.getDestinationMapId());
+            if (destination == null) {
+                player.sendMessage("Unable to load destination map " + transition.getDestinationMapId() + ".");
+                return false;
+            }
 
-        GameCase targetCase = map.getCase(transition.getSourceCellId());
-        if (targetCase == null) {
-            player.sendMessage("Trigger cell " + transition.getSourceCellId() + " is invalid on map " + transition.getSourceMapId() + ".");
-            return false;
-        }
+            int cost = Formulas.calculZaapCost(player, updated, destination);
+            if (!player.addKamas(-cost)) {
+                player.sendMessage("You do not have enough kamas to use the required Zaap.");
+                return false;
+            }
 
-        if (currentCase.getId() == targetCase.getId()) {
-            map.onPlayerArriveOnCell(player, targetCase.getId());
+            SocketManager.GAME_SEND_STATS_PACKET(player);
+            if (destination.getCase(transition.getDestinationCellId()) == null) {
+                player.sendMessage("Destination Zaap cell is invalid on map " + transition.getDestinationMapId() + ".");
+                return false;
+            }
+
+            player.teleport(destination, transition.getDestinationCellId());
             return true;
         }
 
-        String path = PathFinding.getShortestStringPathBetween(map, currentCase.getId(), targetCase.getId(), 0);
-        if (path == null) {
-            player.sendMessage("Unable to find a path to trigger cell " + targetCase.getId() + ".");
-            return false;
+        private void scheduleAckTimeout(int expectedStepId) {
+            cancelAckTimeout();
+            ackTimeoutTask = TimerWaiter.addNext(() -> onAckTimeout(expectedStepId), ACK_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         }
 
-        if (player.getGameClient() == null) {
-            return false;
+        private void onAckTimeout(int expectedStepId) {
+            if (result.isDone() || !waitingForAck || expectedStepId != stepId) {
+                return;
+            }
+            fail("Timed out while waiting for the client to confirm the map change.");
         }
 
-        return player.getGameClient().performServerDrivenWalk(path);
+        private void cancelAckTimeout() {
+            if (ackTimeoutTask != null) {
+                ackTimeoutTask.cancel(false);
+                ackTimeoutTask = null;
+            }
+        }
+
+        private void cancelTriggerMonitor() {
+            if (triggerMonitorTask != null) {
+                triggerMonitorTask.cancel(false);
+                triggerMonitorTask = null;
+            }
+        }
+
+        private boolean canContinue() {
+            return player != null
+                    && player.getFight() == null
+                    && !player.cantTP()
+                    && player.getGameClient() == client
+                    && client.getSession() != null
+                    && !client.getSession().isClosing()
+                    && client.getSession().isConnected();
+        }
+
+        private void fail(String message) {
+            if (message != null && player != null) {
+                player.sendMessage(message);
+            }
+            complete(false);
+        }
+
+        private void complete(boolean success) {
+            if (result.isDone()) {
+                return;
+            }
+
+            cleanup();
+            result.complete(success);
+        }
+
+        private void cleanup() {
+            cancelAckTimeout();
+            cancelTriggerMonitor();
+            if (client != null) {
+                client.unregisterClientTravelSession(sessionId, this);
+            }
+        }
+
     }
 }
