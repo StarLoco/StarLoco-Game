@@ -26,6 +26,7 @@ import org.starloco.locos.hdv.BigStore;
 import org.starloco.locos.hdv.BigStoreListing;
 import org.starloco.locos.job.JobStat;
 import org.starloco.locos.kernel.Config;
+import org.starloco.locos.kernel.Main;
 import org.starloco.locos.kernel.Constant;
 import org.starloco.locos.object.GameObject;
 import org.starloco.locos.object.ObjectSet;
@@ -1928,7 +1929,15 @@ public class SocketManager {
     }
 
     public static void GAME_SEND_IH_PACKET(Player perso, String str) {
-        String packet = "IH" + str;
+        String payload = str == null ? "" : str;
+        if (perso != null) {
+            try {
+                payload = perso.mergeHighlightPayloadWithTileman(payload);
+            } catch (Exception e) {
+                Main.logger.error("Failed to append Tileman highlights to IH for {}", perso.getName(), e);
+            }
+        }
+        String packet = "IH" + payload;
         send(perso, packet);
     }
 
