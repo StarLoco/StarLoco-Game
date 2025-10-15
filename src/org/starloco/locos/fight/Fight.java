@@ -4952,7 +4952,7 @@ public class Fight {
                             if (curPlayer.addItem(object, true, false))
                                 World.world.addGameObject(object);
                             kamas = new Couple<>(1000 * quantity, 1000 * quantity);
-                            curPlayer.addKamas(1000 * quantity);
+                            curPlayer.addKamas(1000L * quantity, true);
                         }
                     }
                 }
@@ -4973,7 +4973,7 @@ public class Fight {
 
                     if (curPlayer != null) {
                         kamas = new Couple<>(1000 * quantity, 1000 * quantity);
-                        curPlayer.addKamas(1000 * quantity);
+                        curPlayer.addKamas(1000L * quantity, true);
                         GameObject object = World.world.getObjTemplate(10275).createNewItem(quantity, false);
                         if (curPlayer.addItem(object, true, false))
                             World.world.addGameObject(object);
@@ -5056,6 +5056,22 @@ public class Fight {
             //endregion
 
             long t = System.currentTimeMillis();
+            if (winners.size() >= 2) {
+                winners.sort((f1, f2) -> {
+                    Player p1 = f1.getPlayer();
+                    Player p2 = f2.getPlayer();
+                    if (p1 != null && p2 == null) {
+                        return Boolean.compare(p1.isIpDrop(), false);
+                    } else if (p1 == null && p2 != null) {
+                        return Boolean.compare(false, p2.isIpDrop());
+                    } else if (p1 != null && p2 != null) {
+                        return Boolean.compare(p1.isIpDrop(), p2.isIpDrop());
+                    }
+                    return 0;
+                });
+            }
+
+            Map<Fighter, String> ipDropTransfers = new HashMap<>();
             //region Winners
             for (Fighter i : winners) {
                 if (i.isInvocation() && i.getMob() != null && i.getMob().getTemplate().getId() != 285)
@@ -5064,6 +5080,20 @@ public class Fight {
                     continue;
 
                 final Player player = i.getPlayer();
+
+                if (player != null && player.isIpDrop()) {
+                    boolean add = true;
+                    for (Fighter entry : ipDropTransfers.keySet()) {
+                        Player existing = entry.getPlayer();
+                        if (existing != null && existing.sharesConnectionWith(player)) {
+                            add = false;
+                            break;
+                        }
+                    }
+                    if (add) {
+                        ipDropTransfers.putIfAbsent(i, "");
+                    }
+                }
 
                 if (player != null && getType() != Constant.FIGHT_TYPE_CHALLENGE)
                     player.calculTurnCandy();
@@ -5288,6 +5318,9 @@ public class Fight {
                             }
                         }
                     }
+                    Player target = player != null ? player : (i.getInvocator() != null ? i.getInvocator().getPlayer() : null);
+                    Fighter targetFighter = i;
+
                     if (player != null || i.getMob() != null && i.getMob().getTemplate().getId() == ENUTROF_CHEST_ID) {
                         if (player != null) {
                             if (this.getTrainerWinner() != -1 && i.getId() == this.getTrainerWinner() && player.getMount() == null) {
@@ -5325,7 +5358,18 @@ public class Fight {
                             }
                         }
 
-                        Player target = player != null ? player : i.getInvocator().getPlayer();
+                        if (target != null) {
+                            for (Player candidate : getPlayersSameIP(target, winners)) {
+                                if (candidate.isIpDrop() && candidate.getId() != target.getId()) {
+                                    targetFighter = winners.stream()
+                                            .filter(fighter -> fighter.getPlayer() != null && fighter.getPlayer().getId() == candidate.getId())
+                                            .findFirst()
+                                            .orElse(targetFighter);
+                                    target = candidate;
+                                    break;
+                                }
+                            }
+                        }
 
                         final Map<ObjectTemplate, Integer> dropsToAttribute = new HashMap<>();
                         for (Entry<Integer, Integer> entry : objectsWon.entrySet()) {
@@ -5349,6 +5393,7 @@ public class Fight {
                             dropsToAttribute.put(objectTemplate, entry.getValue());
                         }
 
+                        final Player lootRecipient = target;
                         TimerWaiter.addNext(() -> {
                             for (Entry<ObjectTemplate, Integer> entry : dropsToAttribute.entrySet()) {
                                 ObjectTemplate template = entry.getKey();
@@ -5356,26 +5401,31 @@ public class Fight {
                                     player.setMascotte(template.getId());
                                 } else if (template.getType() == Constant.ITEM_TYPE_FAMILIER && Config.maxPets) {
                                     GameObject obj = template.createNewItem(1, false);
-                                    if (target.addItem(obj, true, false))//Si le joueur n'avait pas d'item similaire
+                                    if (lootRecipient != null && lootRecipient.addItem(obj, true, false))//Si le joueur n'avait pas d'item similaire
                                         World.world.addGameObject(obj);
-                                    SocketManager.GAME_SEND_Ow_PACKET(target);
+                                    if (lootRecipient != null) {
+                                        SocketManager.GAME_SEND_Ow_PACKET(lootRecipient);
+                                    }
                                 } else {
-                                    GameObject newObj = World.world.getObjTemplate(template.getId()).createNewItemWithoutDuplication(target.getItems().values(), entry.getValue(), false);
+                                    if (lootRecipient == null) {
+                                        continue;
+                                    }
+                                    GameObject newObj = World.world.getObjTemplate(template.getId()).createNewItemWithoutDuplication(lootRecipient.getItems().values(), entry.getValue(), false);
                                     if (World.world.getObjTemplate(template.getId()).getType() == Constant.ITEM_TYPE_CERTIF_MONTURE) {
                                         //obj.setMountStats(this.getPlayer(), null);
-                                        Mount mount = new Mount(Constant.getMountColorByParchoTemplate(newObj.getTemplate().getId()), target.getId(), false);
+                                        Mount mount = new Mount(Constant.getMountColorByParchoTemplate(newObj.getTemplate().getId()), lootRecipient.getId(), false);
                                         newObj.clearStats();
                                         newObj.getStats().addOneStat(995, mount.getId());
-                                        newObj.getTxtStat().put(996, target.getName());
+                                        newObj.getTxtStat().put(996, lootRecipient.getName());
                                         newObj.getTxtStat().put(997, mount.getName());
                                         mount.setToMax();
                                     }
 
-                                    if (newObj != null && target.getItems().get(newObj.getGuid()) == null) {
-                                        if (target.addItem(newObj, true, false))
+                                    if (newObj != null && lootRecipient.getItems().get(newObj.getGuid()) == null) {
+                                        if (lootRecipient.addItem(newObj, true, false))
                                             World.world.addGameObject(newObj);
                                     } else {
-                                        SocketManager.GAME_SEND_UPDATE_OBJECT_DISPLAY_PACKET(target, newObj);
+                                        SocketManager.GAME_SEND_UPDATE_OBJECT_DISPLAY_PACKET(lootRecipient, newObj);
                                     }
                                 }
                             }
@@ -5471,12 +5521,29 @@ public class Fight {
                             }
 
                             if (winKamas != 0)
-                                player.addKamas(winKamas);
+                                player.addKamas(winKamas, true);
                             if (xpGuild > 0 && player.getGuildMember() != null)
                                 player.getGuildMember().giveXpToGuild(xpGuild);
                         }
                         if (winKamas != 0 && i.isInvocation() && !(i instanceof CloneFighter) && i.getInvocator().getPlayer() != null)
-                            i.getInvocator().getPlayer().addKamas(winKamas);
+                            i.getInvocator().getPlayer().addKamas(winKamas, true);
+                    }
+
+                    String storedDrops = ipDropTransfers.get(i);
+                    if (storedDrops == null) {
+                        storedDrops = "";
+                    }
+                    String dropResult;
+                    String currentDrops = drops.toString();
+                    if (player != null && target == player && player.isIpDrop()) {
+                        dropResult = stackDrops(currentDrops, storedDrops);
+                    } else if (targetFighter != i) {
+                        dropResult = storedDrops;
+                        if (!currentDrops.isEmpty()) {
+                            ipDropTransfers.put(targetFighter, stackDrops(currentDrops, ipDropTransfers.get(targetFighter)));
+                        }
+                    } else {
+                        dropResult = stackDrops(currentDrops, storedDrops);
                     }
 
                     StringBuilder p = new StringBuilder();
@@ -5492,7 +5559,7 @@ public class Fight {
                     p.append(xpPlayer == 0 ? "" : xpPlayer).append(";");
                     p.append(xpGuild == 0 ? "" : xpGuild).append(";");
                     p.append(xpMount == 0 ? "" : xpMount).append(";");
-                    p.append(drops).append(";");// Drop
+                    p.append(dropResult).append(";");// Drop
                     p.append(winKamas == 0 ? "" : winKamas).append("|");
                     gains.put(i.getId(), p);
                 } else {
@@ -5856,6 +5923,63 @@ public class Fight {
             System.out.println("An error occurred when server went to give the 'GE' packet : " + e.getMessage() + " " + e.getLocalizedMessage());
         }
         return "";
+    }
+
+    private String stackDrops(String first, String second) {
+        boolean firstEmpty = first == null || first.isEmpty();
+        boolean secondEmpty = second == null || second.isEmpty();
+        if (firstEmpty && secondEmpty) {
+            return "";
+        }
+        if (firstEmpty) {
+            return second;
+        }
+        if (secondEmpty) {
+            return first;
+        }
+
+        Map<Integer, Integer> merged = new LinkedHashMap<>();
+        for (String value : first.split(",")) {
+            if (value.isEmpty()) {
+                continue;
+            }
+            String[] parts = value.split("~");
+            if (parts.length != 2) {
+                continue;
+            }
+            int id = Integer.parseInt(parts[0]);
+            int quantity = Integer.parseInt(parts[1]);
+            merged.merge(id, quantity, Integer::sum);
+        }
+        for (String value : second.split(",")) {
+            if (value.isEmpty()) {
+                continue;
+            }
+            String[] parts = value.split("~");
+            if (parts.length != 2) {
+                continue;
+            }
+            int id = Integer.parseInt(parts[0]);
+            int quantity = Integer.parseInt(parts[1]);
+            merged.merge(id, quantity, Integer::sum);
+        }
+
+        return merged.entrySet().stream()
+                .map(entry -> entry.getKey() + "~" + entry.getValue())
+                .collect(Collectors.joining(","));
+    }
+
+    private List<Player> getPlayersSameIP(Player source, List<Fighter> fighters) {
+        if (source == null) {
+            return Collections.emptyList();
+        }
+
+        return fighters.stream()
+                .map(Fighter::getPlayer)
+                .filter(Objects::nonNull)
+                .filter(p -> p.isOnline() && p.getGameClient() != null)
+                .filter(source::sharesConnectionWith)
+                .collect(Collectors.toList());
     }
 
     ArrayList<Fighter> insertChestsAfterSummoner(ArrayList<Fighter> TEAM1,

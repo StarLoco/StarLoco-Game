@@ -166,6 +166,8 @@ public class Player implements Scripted<SPlayer>, Actor {
     private boolean botControlled;
     private int botMasterId = -1;
     private boolean oneWindow;
+    private boolean ipDrop;
+    private boolean ipKamas;
     private String botAiProfile = "";
     private static final String TILEMAN_HIGHLIGHT_LAYER = "tileman";
     private static final String TILEMAN_LOCKED_HIGHLIGHT_LAYER = "tilemanLocked";
@@ -1084,6 +1086,22 @@ public class Player implements Scripted<SPlayer>, Actor {
 
     public void setOneWindow(boolean oneWindow) {
         this.oneWindow = oneWindow;
+    }
+
+    public boolean isIpDrop() {
+        return ipDrop;
+    }
+
+    public void setIpDrop(boolean ipDrop) {
+        this.ipDrop = ipDrop;
+    }
+
+    public boolean isIpKamas() {
+        return ipKamas;
+    }
+
+    public void setIpKamas(boolean ipKamas) {
+        this.ipKamas = ipKamas;
     }
 
     public String encodeSpellsToDB() {
@@ -3041,7 +3059,21 @@ public class Player implements Scripted<SPlayer>, Actor {
     }
 
     public boolean addKamas(long l) {
-        // Make sure the player has enough
+        return addKamas(l, false);
+    }
+
+    public boolean addKamas(long l, boolean applyIpShare) {
+        if (applyIpShare && l > 0) {
+            Party party = this.getParty();
+            if (party != null) {
+                Player master = party.getMaster();
+                if (master != null && master.getId() != this.getId() && master.isIpKamas()
+                        && this.sharesConnectionWith(master)) {
+                    return master.addKamas(l);
+                }
+            }
+        }
+
         if(l < 0 && kamas < -l) return false;
         kamas += l;
         return true;

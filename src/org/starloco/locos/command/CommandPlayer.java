@@ -86,6 +86,10 @@ public class CommandPlayer {
                 return commandPass(player, msg);
             } else  if (command(msg, "interval")) {
                 return commandInterval(player, msg);
+            } else if (command(msg, "ipkamas")) {
+                return commandIpKamas(player);
+            } else if (command(msg, "ipdrop")) {
+                return commandIpDrop(player);
             } else if(command(msg, "start") || command(msg, "astrub")) {
                 return commandAstrub(player, msg);
             } else if(command(msg, "walkfast")) {
@@ -172,6 +176,71 @@ public class CommandPlayer {
             player.sendMessage(player.getLang().trans("command.commandplayer.interval.master"));
         }
         return false;
+    }
+
+    private static boolean commandIpDrop(Player player) {
+        if (!isPartyMaster(player)) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.ip.master"));
+            return true;
+        }
+
+        if (player.getAccount() == null || !player.getAccount().isSubscribe()) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.ip.subscription"));
+            return true;
+        }
+
+        if (player.isIpDrop()) {
+            player.setIpDrop(false);
+            player.sendMessage(player.getLang().trans("command.commandplayer.ipdrop.disabled"));
+        } else {
+            player.setIpDrop(true);
+            player.sendMessage(player.getLang().trans("command.commandplayer.ipdrop.enabled"));
+            World.world.getOnlinePlayers().stream()
+                    .filter(other -> other.getId() != player.getId())
+                    .filter(Player::isIpDrop)
+                    .filter(other -> other.sharesConnectionWith(player))
+                    .forEach(other -> {
+                        other.setIpDrop(false);
+                        other.sendMessage(other.getLang().trans("command.commandplayer.ipdrop.disabled.other"));
+                    });
+        }
+
+        return true;
+    }
+
+    private static boolean commandIpKamas(Player player) {
+        if (!isPartyMaster(player)) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.ip.master"));
+            return true;
+        }
+
+        if (player.getAccount() == null || !player.getAccount().isSubscribe()) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.ip.subscription"));
+            return true;
+        }
+
+        if (player.isIpKamas()) {
+            player.setIpKamas(false);
+            player.sendMessage(player.getLang().trans("command.commandplayer.ipkamas.disabled"));
+        } else {
+            player.setIpKamas(true);
+            player.sendMessage(player.getLang().trans("command.commandplayer.ipkamas.enabled"));
+            World.world.getOnlinePlayers().stream()
+                    .filter(other -> other.getId() != player.getId())
+                    .filter(Player::isIpKamas)
+                    .filter(other -> other.sharesConnectionWith(player))
+                    .forEach(other -> {
+                        other.setIpKamas(false);
+                        other.sendMessage(other.getLang().trans("command.commandplayer.ipkamas.disabled.other"));
+                    });
+        }
+
+        return true;
+    }
+
+    private static boolean isPartyMaster(Player player) {
+        return player.getParty() != null && player.getParty().getMaster() != null
+                && player.getParty().getMaster().getId() == player.getId();
     }
 
     private static List<Integer> bannedItemJob = Arrays.asList(491, 493, 494, 495, 496);
