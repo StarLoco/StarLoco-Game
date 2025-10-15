@@ -161,14 +161,20 @@ public class Player implements Scripted<SPlayer>, Actor {
     private long tilemanCreditXp;
     private boolean autoUnlock = true;
     private boolean showTilemanTeleportHints = true;
-    private final Map<Integer, Integer> tilemanTeleportMarkers = new HashMap<>();
-    private int nextTilemanMarkerId = -200000000;
     private boolean botControlled;
     private int botMasterId = -1;
     private boolean oneWindow;
     private String botAiProfile = "";
-    private static final int TILEMAN_MARKER_TEMPLATE_ID = 9999;
-    private static final int TILEMAN_LOCKED_MARKER_TEMPLATE_ID = 10000;
+    private static final String TILEMAN_HIGHLIGHT_LAYER = "tileman";
+    private static final String TILEMAN_LOCKED_HIGHLIGHT_LAYER = "tilemanLocked";
+    private static final String TILEMAN_HIGHLIGHT_COLOR = "66FF33";
+    private static final String TILEMAN_LOCKED_HIGHLIGHT_COLOR = "FF3333";
+    private static final int TILEMAN_HIGHLIGHT_ALPHA = 60;
+    private static final int TILEMAN_LOCKED_HIGHLIGHT_ALPHA = 40;
+    private static final int TILEMAN_UNLOCKED_CLEAR_REQUEST_ID = 9001;
+    private static final int TILEMAN_UNLOCKED_HIGHLIGHT_REQUEST_ID = 9002;
+    private static final int TILEMAN_LOCKED_CLEAR_REQUEST_ID = 9003;
+    private static final int TILEMAN_LOCKED_HIGHLIGHT_REQUEST_ID = 9004;
     private static final int[][] TILEMAN_XP_TABLE = {
 			{1, 5, 480},
             {5, 10, 1800},
@@ -6638,89 +6644,45 @@ public class Player implements Scripted<SPlayer>, Actor {
             return false;
         }
 
-        int unlockedMarkers = 0;
-        int lockedMarkers = 0;
+        List<Integer> unlockedCells = new ArrayList<>();
+        List<Integer> lockedCells = new ArrayList<>();
         for (Map.Entry<Integer, Pair<Integer, Integer>> entry : teleports.entrySet()) {
             Pair<Integer, Integer> destination = entry.getValue();
             boolean destinationUnlocked = hasUnlocked(destination.first);
-            int actorId = nextTilemanMarkerId--;
-            int templateId = destinationUnlocked ? TILEMAN_MARKER_TEMPLATE_ID : TILEMAN_LOCKED_MARKER_TEMPLATE_ID;
-            byte orientation = resolveTilemanMarkerOrientation(map, entry.getKey());
-            Npc marker = new Npc(actorId, entry.getKey(), orientation, templateId);
-            SocketManager.GAME_SEND_ADD_NPC(this, marker);
-            tilemanTeleportMarkers.put(entry.getKey(), actorId);
             if (destinationUnlocked) {
-                unlockedMarkers++;
-                logTilemanHint("spawned unlocked marker {} at cell {} pointing to map {} (orientation={})", actorId, entry.getKey(), destination.first, orientation);
+                unlockedCells.add(entry.getKey());
             } else {
-                lockedMarkers++;
-                logTilemanHint("spawned locked marker {} at cell {} pointing to map {} (orientation={})", actorId, entry.getKey(), destination.first, orientation);
+                lockedCells.add(entry.getKey());
             }
         }
 
-        logTilemanHint("refresh complete: {} unlocked marker(s) spawned, {} locked marker(s) spawned", unlockedMarkers, lockedMarkers);
-        return unlockedMarkers + lockedMarkers > 0;
+        sendTilemanHighlight(unlockedCells, TILEMAN_HIGHLIGHT_COLOR, TILEMAN_HIGHLIGHT_LAYER, TILEMAN_HIGHLIGHT_ALPHA, TILEMAN_UNLOCKED_HIGHLIGHT_REQUEST_ID, "unlocked");
+        sendTilemanHighlight(lockedCells, TILEMAN_LOCKED_HIGHLIGHT_COLOR, TILEMAN_LOCKED_HIGHLIGHT_LAYER, TILEMAN_LOCKED_HIGHLIGHT_ALPHA, TILEMAN_LOCKED_HIGHLIGHT_REQUEST_ID, "locked");
+
+        logTilemanHint("refresh complete: {} unlocked highlight(s), {} locked highlight(s)", unlockedCells.size(), lockedCells.size());
+        return !unlockedCells.isEmpty() || !lockedCells.isEmpty();
     }
 
     private void clearTilemanTeleportMarkers() {
-        if (tilemanTeleportMarkers.isEmpty()) {
+        clearTilemanHighlightLayer(TILEMAN_UNLOCKED_CLEAR_REQUEST_ID, TILEMAN_HIGHLIGHT_LAYER, "unlocked");
+        clearTilemanHighlightLayer(TILEMAN_LOCKED_CLEAR_REQUEST_ID, TILEMAN_LOCKED_HIGHLIGHT_LAYER, "locked");
+    }
+
+    private void clearTilemanHighlightLayer(int requestId, String layer, String label) {
+        SocketManager.send(this, "BC" + requestId + ";bright.swf0//" + layer);
+        logTilemanHint("cleared Tileman {} highlights on layer {}", label, layer);
+    }
+
+    private void sendTilemanHighlight(Collection<Integer> cells, String color, String layer, int alpha, int requestId, String label) {
+        if (cells.isEmpty()) {
+            logTilemanHint("no Tileman {} highlights to send on layer {}", label, layer);
             return;
         }
 
-        int removed = tilemanTeleportMarkers.size();
-        tilemanTeleportMarkers.values().forEach(id -> send("GM|-" + id));
-        tilemanTeleportMarkers.clear();
-        logTilemanHint("cleared {} existing marker(s)", removed);
-    }
-
-    private byte resolveTilemanMarkerOrientation(GameMap map, int cellId) {
-        if (map == null) {
-            return 1;
-        }
-
-        int width = map.getW();
-        int height = map.getH();
-
-        if (width <= 0 || height <= 0) {
-            return 1;
-        }
-
-        int x = PathFinding.getCellXCoord(map, cellId);
-        int y = PathFinding.getCellYCoord(map, cellId);
-
-        int leftDistance = x >= 0 ? x : Integer.MAX_VALUE;
-        int rightDistance = x >= 0 ? (width - 1) - x : Integer.MAX_VALUE;
-        int topDistance = y >= 0 ? y : Integer.MAX_VALUE;
-        int bottomDistance = y >= 0 ? (height - 1) - y : Integer.MAX_VALUE;
-
-        if (rightDistance < 0) {
-            rightDistance = Integer.MAX_VALUE;
-        }
-        if (bottomDistance < 0) {
-            bottomDistance = Integer.MAX_VALUE;
-        }
-
-        int bestDistance = Integer.MAX_VALUE;
-        byte orientation = 1; // east by default (visible)
-
-        if (topDistance < bestDistance) {
-            bestDistance = topDistance;
-            orientation = 3; // faces south into the map
-        }
-        if (bottomDistance < bestDistance) {
-            bestDistance = bottomDistance;
-            orientation = 7; // faces north
-        }
-        if (leftDistance < bestDistance) {
-            bestDistance = leftDistance;
-            orientation = 1; // faces east
-        }
-        if (rightDistance < bestDistance) {
-            bestDistance = rightDistance;
-            orientation = 5; // faces west
-        }
-
-        return orientation;
+        String joinedCells = cells.stream().map(String::valueOf).collect(Collectors.joining("."));
+        String packet = "BC" + requestId + ";bright.swf" + joinedCells + "/" + color + "/" + layer + "/" + alpha;
+        SocketManager.send(this, packet);
+        logTilemanHint("highlighted {} Tileman {} cell(s) on layer {} (color={}, alpha={})", cells.size(), label, layer, color, alpha);
     }
 
     public int getXpForNextCredit() {
