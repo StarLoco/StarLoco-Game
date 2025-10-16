@@ -175,7 +175,6 @@ public class Player implements Scripted<SPlayer>, Actor {
     private static final String TILEMAN_LOCKED_HIGHLIGHT_COLOR = "FF3333";
     private static final int TILEMAN_HIGHLIGHT_ALPHA = 60;
     private static final int TILEMAN_LOCKED_HIGHLIGHT_ALPHA = 40;
-    private static final int TILEMAN_MAP_HIGHLIGHT_TYPE = 7;
     private static final int TILEMAN_UNLOCKED_CLEAR_REQUEST_ID = 9001;
     private static final int TILEMAN_UNLOCKED_HIGHLIGHT_REQUEST_ID = 9002;
     private static final int TILEMAN_LOCKED_CLEAR_REQUEST_ID = 9003;
@@ -6626,6 +6625,12 @@ public class Player implements Scripted<SPlayer>, Actor {
                     .filter(mapId -> !TilemanDefaults.isDefaultUnlockedMap(mapId))
                     .collect(Collectors.toCollection(HashSet::new));
 
+            GameMap currentMap = this.curMap;
+            int currentMapId = currentMap == null ? -1 : currentMap.getId();
+            if (currentMapId != -1) {
+                highlightMapIds.remove(currentMapId);
+            }
+
             List<Integer> missingMapIds = new ArrayList<>();
             List<String> highlightEntries = new ArrayList<>(highlightMapIds.size());
 
@@ -6641,7 +6646,7 @@ public class Player implements Scripted<SPlayer>, Actor {
                 }
 
                 ScriptMapData data = mapData.get();
-                highlightEntries.add(data.x + ";" + data.y + ";" + data.id + ";" + TILEMAN_MAP_HIGHLIGHT_TYPE + ";0;");
+                highlightEntries.add(data.x + ";" + data.y + ";" + data.id);
             }
 
             tilemanMapHighlightPayload = String.join("|", highlightEntries);
@@ -6655,52 +6660,11 @@ public class Player implements Scripted<SPlayer>, Actor {
         }
     }
 
-    private String stripTilemanHighlights(String payload) {
-        if (payload == null || payload.isEmpty()) {
-            return "";
-        }
-
-        String[] segments = payload.split("\\|");
-        return Arrays.stream(segments)
-                .filter(Objects::nonNull)
-                .filter(segment -> {
-                    if (segment.isEmpty()) {
-                        return true;
-                    }
-                    String[] parts = segment.split(";");
-                    return parts.length <= 3 || !String.valueOf(TILEMAN_MAP_HIGHLIGHT_TYPE).equals(parts[3]);
-                })
-                .collect(Collectors.joining("|"));
-    }
-
-    public String mergeHighlightPayloadWithTileman(String payload) {
-        String sanitized = payload == null ? "" : payload;
-        if (!Config.modeTileman) {
-            return sanitized;
-        }
-
-        try {
-            String filtered = stripTilemanHighlights(sanitized);
-            if (tilemanMapHighlightPayload == null || tilemanMapHighlightPayload.isEmpty()) {
-                return filtered;
-            }
-
-            if (filtered.isEmpty()) {
-                return tilemanMapHighlightPayload;
-            }
-
-            return filtered + "|" + tilemanMapHighlightPayload;
-        } catch (Exception e) {
-            Main.logger.error("Failed to merge Tileman highlights for {}", getName(), e);
-            return sanitized;
-        }
-    }
-
     public void pushTilemanMapHighlightUpdate() {
         if (!Config.modeTileman) {
             tilemanMapHighlightPayload = "";
             if (isOnline()) {
-                SocketManager.GAME_SEND_IH_PACKET(this, "");
+                SocketManager.GAME_SEND_TILEMAN_MAP_HIGHLIGHTS(this, "");
             }
             return;
         }
@@ -6710,7 +6674,7 @@ public class Player implements Scripted<SPlayer>, Actor {
         if (!isOnline()) {
             return;
         }
-        SocketManager.GAME_SEND_IH_PACKET(this, "");
+        SocketManager.GAME_SEND_TILEMAN_MAP_HIGHLIGHTS(this, tilemanMapHighlightPayload);
     }
 
     public int getTilemanCredits() {

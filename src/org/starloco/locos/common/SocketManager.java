@@ -1930,14 +1930,13 @@ public class SocketManager {
 
     public static void GAME_SEND_IH_PACKET(Player perso, String str) {
         String payload = str == null ? "" : str;
-        if (perso != null) {
-            try {
-                payload = perso.mergeHighlightPayloadWithTileman(payload);
-            } catch (Exception e) {
-                Main.logger.error("Failed to append Tileman highlights to IH for {}", perso.getName(), e);
-            }
-        }
         String packet = "IH" + payload;
+        send(perso, packet);
+    }
+
+    public static void GAME_SEND_TILEMAN_MAP_HIGHLIGHTS(Player perso, String payload) {
+        String safePayload = payload == null ? "" : payload;
+        String packet = "TMH" + safePayload;
         send(perso, packet);
     }
 
