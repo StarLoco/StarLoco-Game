@@ -33,6 +33,7 @@ import org.starloco.locos.area.map.GameCase;
 import org.starloco.locos.area.map.GameMap;
 import org.starloco.locos.area.map.MapPathfinder;
 import org.starloco.locos.area.map.ScriptMapData;
+import org.starloco.locos.area.map.SubareaPreferences;
 import org.starloco.locos.auction.AuctionManager;
 import org.starloco.locos.client.Account;
 import org.starloco.locos.client.Player;
@@ -554,7 +555,8 @@ public class GameClient {
                 .thenComparingInt(data -> Math.abs(data.id - currentMapId))
                 .thenComparingInt(data -> data.id);
 
-        ScriptMapData destination = candidates.stream().min(comparator).orElse(null);
+        ScriptMapData destination = SubareaPreferences.choosePreferred(candidates, comparator)
+                .orElseGet(() -> candidates.stream().min(comparator).orElse(null));
         if (destination == null) {
             this.player.sendMessage("Unable to select a destination map at (" + targetX + ", " + targetY + ").");
             return;
