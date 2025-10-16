@@ -580,6 +580,8 @@ public class CommandPlayer {
 
         player.sendMessage(player.getLang().trans("command.commandplayer.followers.summon.summary",
                 successCount, storedFollowers.size()));
+
+        ensureOneWindowEnabled(player);
         return true;
     }
 
@@ -852,6 +854,43 @@ public class CommandPlayer {
         }
 
         party.moveAllPlayersToMaster(null, false);
+    }
+
+    private static void ensureOneWindowEnabled(Player player) {
+        if (player == null) {
+            return;
+        }
+
+        Party party = player.getParty();
+        if (party == null) {
+            Logging.getInstance().write("CommandFollowers", "Skipping One Window enable: player '" + player.getName()
+                    + "' is not in a party");
+            return;
+        }
+
+        Player master = party.getMaster();
+        if (master == null || master.getId() != player.getId()) {
+            Logging.getInstance().write("CommandFollowers", "Skipping One Window enable: player '" + player.getName()
+                    + "' is not the active party master");
+            return;
+        }
+
+        boolean wasPlayerEnabled = player.isOneWindow();
+        boolean wasPartyEnabled = party.getOneWindow() == player;
+
+        player.setOneWindow(true);
+        if (party.getOneWindow() != player) {
+            party.setOneWindow(player);
+        }
+
+        if (!wasPlayerEnabled || !wasPartyEnabled) {
+            player.sendMessage("Mode One Window activé.");
+            Logging.getInstance().write("CommandFollowers", "One window mode automatically enabled for party led by '"
+                    + player.getName() + "'");
+        } else {
+            Logging.getInstance().write("CommandFollowers", "One window mode was already enabled for party led by '"
+                    + player.getName() + "'");
+        }
     }
 
     private static boolean commandWindow(Player player) {
