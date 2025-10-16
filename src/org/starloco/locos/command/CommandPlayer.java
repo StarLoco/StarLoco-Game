@@ -544,13 +544,20 @@ public class CommandPlayer {
     }
 
     private static boolean commandFollowers(Player player) {
-        if (player.getCurMap() == null || player.getCurCell() == null) {
+        if (player.getCurMap() == null || player.getCurCell() == null || player.getAccount() == null
+                || player.getGameClient() == null) {
             player.sendMessage(player.getLang().trans("command.commandplayer.follower.invalidstate"));
             return true;
         }
 
         if (player.getFight() != null) {
             player.sendMessage(player.getLang().trans("command.commandplayer.follower.busy"));
+            return true;
+        }
+
+        Party existingParty = player.getParty();
+        if (existingParty != null && hasOtherPartyMembers(existingParty, player)) {
+            player.sendMessage(player.getLang().trans("command.commandplayer.followers.inparty"));
             return true;
         }
 
@@ -568,6 +575,12 @@ public class CommandPlayer {
 
         int successCount = 0;
         for (SummonedFollowerEntry entry : storedFollowers) {
+            Party currentParty = player.getParty();
+            if (isFollowerAlreadyInParty(currentParty, entry)) {
+                player.sendMessage(player.getLang().trans("command.commandplayer.followers.alreadyingroup", entry.characterName()));
+                continue;
+            }
+
             if (getPartySize(player) >= MAX_PARTY_MEMBERS) {
                 player.sendMessage(player.getLang().trans("command.commandplayer.followers.partyfull"));
                 break;
@@ -844,16 +857,81 @@ public class CommandPlayer {
             }
         }
 
-        party.setChief(leader);
-        party.setMaster(leader);
+        enforcePartyLeadership(party, leader);
+
+        party.moveAllPlayersToMaster(null, false);
+    }
+
+    private static void enforcePartyLeadership(Party party, Player preferredLeader) {
+        if (party == null) {
+            return;
+        }
+
+        Player designatedLeader = resolveDesignatedLeader(party, preferredLeader);
+        if (designatedLeader == null) {
+            return;
+        }
+
+        if (party.getChief() != designatedLeader) {
+            party.setChief(designatedLeader);
+        }
+        if (party.getMaster() != designatedLeader) {
+            party.setMaster(designatedLeader);
+        }
 
         for (Player member : party.getPlayers()) {
             if (member.getGameClient() != null) {
                 SocketManager.GAME_SEND_PL_PACKET(member.getGameClient(), party);
             }
         }
+    }
 
-        party.moveAllPlayersToMaster(null, false);
+    private static Player resolveDesignatedLeader(Party party, Player preferredLeader) {
+        if (party == null) {
+            return null;
+        }
+
+        if (preferredLeader != null
+                && party.getPlayers().contains(preferredLeader)
+                && !preferredLeader.isBotControlled()) {
+            return preferredLeader;
+        }
+
+        Player currentChief = party.getChief();
+        if (currentChief != null
+                && party.getPlayers().contains(currentChief)
+                && !currentChief.isBotControlled()) {
+            return currentChief;
+        }
+
+        return party.getPlayers().stream()
+                .filter(player -> player != null && !player.isBotControlled())
+                .findFirst()
+                .orElseGet(() -> party.getPlayers().stream().findFirst().orElse(null));
+    }
+
+    private static boolean hasOtherPartyMembers(Party party, Player player) {
+        if (party == null) {
+            return false;
+        }
+
+        return party.getPlayers().stream()
+                .anyMatch(member -> member != null && member != player);
+    }
+
+    private static boolean isFollowerAlreadyInParty(Party party, SummonedFollowerEntry entry) {
+        if (party == null || entry == null) {
+            return false;
+        }
+
+        String expectedName = entry.characterName();
+        if (expectedName == null || expectedName.isEmpty()) {
+            return false;
+        }
+
+        return party.getPlayers().stream()
+                .filter(member -> member != null && member.getName() != null)
+                .anyMatch(member -> member.getName().equalsIgnoreCase(expectedName));
     }
 
     private static void ensureOneWindowEnabled(Player player) {
