@@ -7,9 +7,7 @@ import org.starloco.locos.fight.Fighter;
 import org.starloco.locos.game.world.World;
 import org.starloco.locos.object.GameObject;
 
-import javax.swing.text.html.Option;
 import java.util.*;
-import java.util.stream.Collectors;
 
 //  Temporary proxy class until we fully clean up GameCase usages
 public class GameCase {
@@ -24,10 +22,23 @@ public class GameCase {
     public int getId() { return cellId; }
 
     private <T extends Actor> List<T> getActorsOfType(Class<T> clz) {
-        return map.actors.getOrDefault(cellId, Collections.emptySet()).stream()
-            .filter(clz::isInstance)
-            .map(clz::cast)
-            .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
+        Set<Actor> actors = map.actors.get(cellId);
+        if (actors == null || actors.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<T> matches = new ArrayList<>(actors.size());
+        for (Actor actor : actors) {
+            if (clz.isInstance(actor)) {
+                matches.add(clz.cast(actor));
+            }
+        }
+
+        if (matches.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        return Collections.unmodifiableList(matches);
     }
 
     public List<Player> getPlayers() {

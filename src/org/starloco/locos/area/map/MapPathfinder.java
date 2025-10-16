@@ -408,14 +408,14 @@ public final class MapPathfinder {
         }
 
         if (player.getCurMap() == null) {
-            player.sendMessage("Movement was cancelled because your current map could not be determined.");
+            player.sendMessage(player.getLang().trans("command.commandplayer.moveto.error.currentmap"));
             result.complete(false);
             return result;
         }
 
         GameClient client = player.getGameClient();
         if (client == null || client.getSession() == null || client.getSession().isClosing()) {
-            player.sendMessage("Movement was cancelled because the client connection is not available.");
+            player.sendMessage(player.getLang().trans("command.commandplayer.moveto.error.connection"));
             result.complete(false);
             return result;
         }
@@ -454,7 +454,7 @@ public final class MapPathfinder {
 
         private void start() {
             if (!client.registerClientTravelSession(sessionId, this)) {
-                player.sendMessage("Unable to initiate the automated movement.");
+                player.sendMessage(tr("command.commandplayer.moveto.error.init"));
                 result.complete(false);
                 return;
             }
@@ -476,7 +476,7 @@ public final class MapPathfinder {
 
             MapTransition transition = currentTransition;
             if (transition == null) {
-                fail("Received a confirmation with no pending movement.");
+                fail(tr("command.commandplayer.moveto.error.unexpectedack"));
                 return;
             }
 
@@ -484,17 +484,17 @@ public final class MapPathfinder {
             GameCase finalCell = player.getCurCell();
 
             if (updated == null || finalCell == null) {
-                fail("Movement was interrupted because your position is unknown.");
+                fail(tr("command.commandplayer.moveto.error.position"));
                 return;
             }
 
             if (updated.getId() != transition.getDestinationMapId() || finalCell.getId() != transition.getDestinationCellId()) {
-                fail("Failed to confirm arrival on map " + transition.getDestinationMapId() + ".");
+                fail(tr("command.commandplayer.moveto.error.arrival", String.valueOf(transition.getDestinationMapId())));
                 return;
             }
 
             if (mapId != transition.getDestinationMapId() || cellId != transition.getDestinationCellId()) {
-                player.sendMessage("Warning: client reported unexpected destination coordinates.");
+                player.sendMessage(tr("command.commandplayer.moveto.warning.coordinates"));
             }
 
             currentTransition = null;
@@ -506,7 +506,11 @@ public final class MapPathfinder {
             if (result.isDone()) {
                 return;
             }
-            fail(reason != null ? reason : "Movement was cancelled by the client.");
+            if (reason != null && !reason.isEmpty()) {
+                fail(tr("command.commandplayer.moveto.error.cancelled.reason", reason));
+            } else {
+                fail(tr("command.commandplayer.moveto.error.cancelled"));
+            }
         }
 
         private void proceedToNextStep() {
@@ -520,7 +524,7 @@ public final class MapPathfinder {
             }
 
             if (!canContinue()) {
-                fail("Movement was interrupted.");
+                fail(tr("command.commandplayer.moveto.error.interrupted"));
                 return;
             }
 
@@ -529,24 +533,26 @@ public final class MapPathfinder {
 
             GameMap current = player.getCurMap();
             if (current == null || current.getId() != currentTransition.getSourceMapId()) {
-                fail("Failed to reach map " + currentTransition.getSourceMapId() + " to continue travelling.");
+                fail(tr("command.commandplayer.moveto.error.reachmap", String.valueOf(currentTransition.getSourceMapId())));
                 return;
             }
 
             GameCase currentCase = player.getCurCell();
             if (currentCase == null) {
-                fail("Movement was interrupted because your position is unknown.");
+                fail(tr("command.commandplayer.moveto.error.position"));
                 return;
             }
 
             GameCase targetCase = current.getCase(currentTransition.getSourceCellId());
             if (targetCase == null) {
-                fail("Trigger cell " + currentTransition.getSourceCellId() + " is invalid on map " + currentTransition.getSourceMapId() + ".");
+                fail(tr("command.commandplayer.moveto.error.trigger.invalid",
+                        String.valueOf(currentTransition.getSourceCellId()),
+                        String.valueOf(currentTransition.getSourceMapId())));
                 return;
             }
 
             if (client.getSession() == null || client.getSession().isClosing()) {
-                fail("Movement was cancelled because the client connection is closing.");
+                fail(tr("command.commandplayer.moveto.error.connection.closing"));
                 return;
             }
 
@@ -583,7 +589,8 @@ public final class MapPathfinder {
                 }
 
                 if (attempt >= TRIGGER_MAX_ATTEMPTS) {
-                    fail("Unable to reach trigger cell " + currentTransition.getSourceCellId() + ".");
+                    fail(tr("command.commandplayer.moveto.error.trigger.unreachable",
+                            String.valueOf(currentTransition.getSourceCellId())));
                     return;
                 }
 
@@ -600,7 +607,7 @@ public final class MapPathfinder {
 
             if (currentTransition != null && currentTransition.isZaap()) {
                 if (!handleZaapTeleport(currentTransition)) {
-                    fail("Failed to use the required Zaap.");
+                    fail(tr("command.commandplayer.moveto.error.zaap.failed"));
                 }
             }
         }
@@ -608,25 +615,25 @@ public final class MapPathfinder {
         private boolean handleZaapTeleport(MapTransition transition) {
             GameMap updated = player.getCurMap();
             if (updated == null || updated.getId() != transition.getSourceMapId()) {
-                player.sendMessage("Failed to stay on map " + transition.getSourceMapId() + " to use the Zaap.");
+                player.sendMessage(tr("command.commandplayer.moveto.error.zaap.source", String.valueOf(transition.getSourceMapId())));
                 return false;
             }
 
             GameMap destination = World.world.getMap(transition.getDestinationMapId());
             if (destination == null) {
-                player.sendMessage("Unable to load destination map " + transition.getDestinationMapId() + ".");
+                player.sendMessage(tr("command.commandplayer.moveto.error.zaap.destination", String.valueOf(transition.getDestinationMapId())));
                 return false;
             }
 
             int cost = Formulas.calculZaapCost(player, updated, destination);
             if (!player.addKamas(-cost)) {
-                player.sendMessage("You do not have enough kamas to use the required Zaap.");
+                player.sendMessage(tr("command.commandplayer.moveto.error.zaap.kamas"));
                 return false;
             }
 
             SocketManager.GAME_SEND_STATS_PACKET(player);
             if (destination.getCase(transition.getDestinationCellId()) == null) {
-                player.sendMessage("Destination Zaap cell is invalid on map " + transition.getDestinationMapId() + ".");
+                player.sendMessage(tr("command.commandplayer.moveto.error.zaap.cell", String.valueOf(transition.getDestinationMapId())));
                 return false;
             }
 
@@ -643,7 +650,7 @@ public final class MapPathfinder {
             if (result.isDone() || !waitingForAck || expectedStepId != stepId) {
                 return;
             }
-            fail("Timed out while waiting for the client to confirm the map change.");
+            fail(tr("command.commandplayer.moveto.error.timeout"));
         }
 
         private void cancelAckTimeout() {
@@ -692,6 +699,13 @@ public final class MapPathfinder {
             if (client != null) {
                 client.unregisterClientTravelSession(sessionId, this);
             }
+        }
+
+        private String tr(String key, String... args) {
+            if (player == null) {
+                return key;
+            }
+            return player.getLang().trans(key, args);
         }
 
     }

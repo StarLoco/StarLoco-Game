@@ -1096,7 +1096,7 @@ public class CommandPlayer {
     private static boolean commandMoveTo(Player player, String msg) {
         String[] parts = msg.split(" ");
         if (parts.length < 2) {
-            player.sendMessage("Usage: .moveto <mapId>");
+            player.sendMessage(player.getLang().trans("command.commandplayer.moveto.usage"));
             return true;
         }
 
@@ -1104,7 +1104,7 @@ public class CommandPlayer {
         try {
             targetMapId = Integer.parseInt(parts[1]);
         } catch (NumberFormatException e) {
-            player.sendMessage("Invalid map id: " + parts[1]);
+            player.sendMessage(player.getLang().trans("command.commandplayer.moveto.invalid", parts[1]));
             return true;
         }
 
@@ -1118,64 +1118,81 @@ public class CommandPlayer {
         }
 
         if (player.getCurMap() == null) {
-            player.sendMessage("Unable to determine your current map.");
+            player.sendMessage(player.getLang().trans("command.commandplayer.moveto.current.unknown"));
             return false;
         }
 
         if (player.isInPrison() || player.cantTP() || player.getFight() != null || player.isDead() != 0
                 || player.isGhost() || player.getExchangeAction() != null) {
-            player.sendMessage("You cannot travel right now.");
+            player.sendMessage(player.getLang().trans("command.commandplayer.moveto.travel.unavailable"));
             return false;
         }
 
         Optional<ScriptMapData> destinationData = World.world.getMapData(targetMapId);
         if (!destinationData.isPresent()) {
-            player.sendMessage("Unknown map id: " + targetMapId);
+            player.sendMessage(player.getLang().trans("command.commandplayer.moveto.map.unknown", String.valueOf(targetMapId)));
             return false;
         }
 
         Optional<MapPathfinder.MapPath> pathOptional = MapPathfinder.findPath(player, targetMapId);
         if (!pathOptional.isPresent()) {
-            player.sendMessage("Unable to find a valid path to map " + targetMapId + ".");
+            player.sendMessage(player.getLang().trans("command.commandplayer.moveto.path.unavailable", String.valueOf(targetMapId)));
             return false;
         }
 
         MapPathfinder.MapPath path = pathOptional.get();
         if (path.isEmpty()) {
-            player.sendMessage("You are already on map " + targetMapId + ".");
+            player.sendMessage(player.getLang().trans("command.commandplayer.moveto.already", String.valueOf(targetMapId)));
             return false;
         }
 
         long totalZaapCost = path.estimateZaapCost(player);
         if (totalZaapCost > player.getKamas()) {
-            player.sendMessage("You need " + totalZaapCost + " kamas to use the required Zaaps.");
+            player.sendMessage(player.getLang().trans("command.commandplayer.moveto.zaap.required", String.valueOf(totalZaapCost)));
             return false;
         }
 
         int stepCount = path.getSteps().size();
         int zaapCount = path.getZaapStepCount();
         StringBuilder summary = new StringBuilder();
-        summary.append("Travelling to map ").append(targetMapId).append(" in ").append(stepCount)
-                .append(stepCount == 1 ? " step" : " steps");
+        String stepWord = player.getLang().trans(stepCount == 1
+                ? "command.commandplayer.moveto.word.step"
+                : "command.commandplayer.moveto.word.steps");
+        summary.append(player.getLang().trans("command.commandplayer.moveto.summary", String.valueOf(targetMapId),
+                String.valueOf(stepCount), stepWord));
         if (zaapCount > 0) {
-            summary.append(" (").append(zaapCount).append(zaapCount == 1 ? " Zaap" : " Zaaps").append(")");
+            String zaapWord = player.getLang().trans(zaapCount == 1
+                    ? "command.commandplayer.moveto.word.zaap"
+                    : "command.commandplayer.moveto.word.zaaps");
+            summary.append(" ")
+                    .append(player.getLang().trans("command.commandplayer.moveto.summary.zaap", String.valueOf(zaapCount), zaapWord));
         }
         if (totalZaapCost > 0) {
-            summary.append(" costing ").append(totalZaapCost).append(" kamas");
+            summary.append(" ")
+                    .append(player.getLang().trans("command.commandplayer.moveto.summary.cost", String.valueOf(totalZaapCost)));
         }
         summary.append(".");
 
         player.sendMessage(summary.toString());
 
         ScriptMapData destinationInfo = destinationData.get();
+        boolean restoreAggro = player.canAggro();
+        if (restoreAggro) {
+            player.setCanAggro(false);
+        }
+
         MapPathfinder.executePath(player, path).whenComplete((success, throwable) -> {
+            if (restoreAggro) {
+                player.setCanAggro(true);
+            }
             if (throwable != null) {
-                player.sendMessage("Movement to map " + targetMapId + " was interrupted.");
+                player.sendMessage(player.getLang().trans("command.commandplayer.moveto.interrupted", String.valueOf(targetMapId)));
                 return;
             }
 
             if (Boolean.TRUE.equals(success)) {
-                player.sendMessage("Arrived on map " + targetMapId + " (" + destinationInfo.x + ", " + destinationInfo.y + ").");
+                player.sendMessage(player.getLang().trans("command.commandplayer.moveto.arrived",
+                        String.valueOf(targetMapId), String.valueOf(destinationInfo.x), String.valueOf(destinationInfo.y)));
             }
         });
         return true;

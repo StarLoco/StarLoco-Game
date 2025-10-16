@@ -89,6 +89,7 @@ public class Player implements Scripted<SPlayer>, Actor {
     private static final int MIN_JOB_FOR_SPECIALTY = 65;
 
     public static final short maxEnergy = 10000;
+    private static final long IP_KAMAS_TRANSFER_MINIMUM = 5000;
 
     private final SPlayer scriptVal;
 
@@ -3068,7 +3069,23 @@ public class Player implements Scripted<SPlayer>, Actor {
                 Player master = party.getMaster();
                 if (master != null && master.getId() != this.getId() && master.isIpKamas()
                         && this.sharesConnectionWith(master)) {
-                    return master.addKamas(l);
+                    long missingReserve = IP_KAMAS_TRANSFER_MINIMUM - this.kamas;
+                    if (missingReserve < 0) {
+                        missingReserve = 0;
+                    }
+
+                    long amountForFollower = Math.min(l, missingReserve);
+                    long amountForMaster = l - amountForFollower;
+
+                    if (amountForFollower > 0) {
+                        this.kamas += amountForFollower;
+                    }
+
+                    if (amountForMaster > 0) {
+                        return master.addKamas(amountForMaster);
+                    }
+
+                    return true;
                 }
             }
         }

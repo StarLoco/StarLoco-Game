@@ -4600,7 +4600,7 @@ public class GameClient {
 
             MapPathfinder.ClientMovementSession session = getClientTravelSession(sessionId);
             if (session != null) {
-                session.cancel(reason != null ? "Client reported: " + reason : "Client cancelled the movement.");
+                session.cancel(reason);
             }
         } catch (NumberFormatException e) {
             e.printStackTrace();
